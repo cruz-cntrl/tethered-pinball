@@ -16,6 +16,8 @@ Status key: ☐ to do · ◐ in progress · ☑ done. ⛓ = dependency, ⚠ = bl
 - ☑ Keyboard + touch input (flipper halves, plunger drag/tap zone, two-finger nudge), pause, nudge
 - ☑ Physics test suite (`npm run test:physics`, gates every deploy) and browser smoke test (`npm run test:shots`)
 - ☑ **Exit check:** no tunnelling in 2,500 max-speed shots; live catch, post pass and tap pass all work
+- ☑ Realism upgrade (owner request): rolling + spinning ball, skid-to-roll, english, flipper inertia with power/hold coils,
+  speed-dependent rubber; Simulation profile (default) + Arcade profile; 36 checks across both profiles
 
 ## Phase 2: Playfield elements ⛓ Phase 1
 - ☐ Pop bumpers, slingshots, rollovers, spinner

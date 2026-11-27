@@ -26,3 +26,21 @@ Choices made where the brief was open, with the reasoning.
    right flipper, so the right thumb never has to move.
 9. **Nudge direction.** Bumping the left side of the cabinet throws the ball right (and vice versa); an up nudge
    adds upward speed. Tilt warnings arrive with the rules engine in Phase 4.
+10. **Simulation physics is the default** (owner request after Phase 1). The arcade tuning is kept as a profile
+    rather than deleted so the two can be compared on a phone; both share one physical model and both are
+    tested on every deploy.
+11. **The ball is a rolling, spinning sphere.** Playfield friction is applied as the impulse that cancels the
+    contact-patch slip (J = -2/7 u, capped at mu N). That single rule reproduces both the 5/7 g sin(slope)
+    rolling acceleration (measured 7.93 vs 7.93 theory) and skid-then-roll after a hit (keeps 69.8% of speed vs
+    71.4% theory; the difference is rolling resistance). Wall and flipper friction act on the contact slip
+    including vertical-axis spin, which is how rubbers put english on the ball.
+12. **Spin about the in-plane axes from wall contacts is not modelled**: it would make the ball climb the wall,
+    which the playfield prevents. Steel-on-steel ball contacts are frictionless.
+13. **Flippers have inertia and a hold coil.** Ball impulses act on the flipper about its pivot. At the end of
+    the stroke the drive drops to a weak hold coil (as the EOS switch does on real machines), so a 2.5 m/s ball
+    knocks a raised Simulation flipper down ~1° for ~20 ms; Arcade flippers are deliberately stiff. Without the
+    hold coil the flipper recovered inside a single frame and never visibly gave way.
+14. **Rubber deadens with impact speed**: e = e0 / (1 + falloff x speed). A Simulation bumper returns 63% of a
+    0.5 m/s hit but 42% of a 3 m/s hit.
+15. **Spin is visible**: the chrome ball carries faint scuffs and a maker's band in its roughness map, and the mesh
+    rotates by the simulated angular velocity, so skids, roll and english can be seen.

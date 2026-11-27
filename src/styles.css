@@ -39,7 +39,8 @@ body {
   border: 3px solid #1b1b1b;
   border-radius: 6px;
   box-shadow: 0 0 24px rgba(255, 138, 31, 0.25);
-  pointer-events: none;
+  cursor: pointer;
+  touch-action: none;
 }
 
 .plunger-hint {

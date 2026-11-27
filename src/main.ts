@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './styles.css';
-import { PHYSICS } from './config/physics.ts';
+import { PHYSICS, PROFILE_LABEL, activeProfile, applyProfile, isProfileName } from './config/physics.ts';
 import { TABLE } from './config/table.ts';
 import { World } from './physics/world.ts';
 import { TableView } from './render/tableView.ts';
@@ -15,8 +15,25 @@ const DT = 1 / PHYSICS.hz;
 const MAX_STEPS_PER_FRAME = 24;
 const SERVE_DELAY = 0.9;
 
+// Physics profile: ?physics=sim (default, real-machine values) or ?physics=arcade (more forgiving).
+const requested = params.get('physics');
+applyProfile(isProfileName(requested) ? requested : 'sim');
+const PROFILE_TEXT = `${PROFILE_LABEL[activeProfile]} PHYSICS`;
+
+/** Reload with the other profile (the table is rebuilt from the new numbers). */
+function toggleProfile(): void {
+  const next = new URLSearchParams(location.search);
+  next.set('physics', activeProfile === 'sim' ? 'arcade' : 'sim');
+  location.search = next.toString();
+}
+
 const app = document.getElementById('app')!;
 const dmd = new Dmd(app);
+dmd.canvas.title = 'Tap to switch between simulation and arcade physics';
+dmd.canvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  toggleProfile();
+});
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -69,6 +86,7 @@ const input = new Input(renderer.domElement, {
     if (!paused && world.nudge(dir)) view.kick(0.8);
   },
   onPause: () => setPaused(!paused),
+  onToggleProfile: toggleProfile,
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) setPaused(true);
@@ -121,8 +139,8 @@ renderer.setAnimationLoop((now) => {
   const armed = ballOnPlunger();
   plungerHint.classList.toggle('show', armed && !paused);
   if (world.balls.length === 0) dmd.show('BALL DRAINED', `DRAINS ${drains}`);
-  else if (armed) dmd.show('TETHERED PINBALL', 'PULL THE PLUNGER');
-  else dmd.show('TETHERED PINBALL', 'PHYSICS TEST TABLE');
+  else if (armed) dmd.show('TETHERED PINBALL', Math.floor(now / 2200) % 2 ? PROFILE_TEXT : 'PULL THE PLUNGER');
+  else dmd.show('TETHERED PINBALL', PROFILE_TEXT);
 
   view.sync(world, frameDt);
   renderer.render(view.scene, camera);
@@ -130,4 +148,4 @@ renderer.setAnimationLoop((now) => {
 });
 
 // Expose for automated tests (Playwright).
-(window as unknown as { __pinball: unknown }).__pinball = { world, input, view, renderer };
+(window as unknown as { __pinball: unknown }).__pinball = { world, input, view, renderer, profile: activeProfile };

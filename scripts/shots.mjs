@@ -70,6 +70,21 @@ function report(name, ok, detail) {
   await s.ctx.close();
 }
 
+// Physics profiles: simulation by default; tapping the DMD switches to arcade (and the URL remembers it).
+{
+  const s = await page('profile', { width: 393, height: 852 });
+  const before = await s.p.evaluate(() => window.__pinball.profile);
+  await s.p.touchscreen.tap(196, 50);
+  await s.p.waitForURL(/physics=arcade/);
+  await s.p.waitForFunction(() => window.__pinball?.world?.balls?.length > 0);
+  const after = await s.p.evaluate(() => window.__pinball.profile);
+  await s.p.waitForTimeout(2500);
+  await s.p.screenshot({ path: 'shots/phone-arcade.png' });
+  report('default is simulation; DMD tap -> arcade', before === 'sim' && after === 'arcade', `${before} -> ${after}`);
+  report('profile: no console errors', s.errors.length === 0, s.errors.join(' | ') || 'clean');
+  await s.ctx.close();
+}
+
 // Desktop and debug views.
 {
   const s = await page('desktop', { width: 1280, height: 800 });

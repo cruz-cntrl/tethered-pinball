@@ -7,6 +7,8 @@ import type { World } from '../physics/world.ts';
 import type { Flipper } from '../physics/flipper.ts';
 
 const MAX_BALLS = 6;
+const spinAxis = new THREE.Vector3();
+const spinQ = new THREE.Quaternion();
 
 /**
  * Phase 1 presentation: a readable, lit 3D table that mirrors the physics state exactly.
@@ -71,6 +73,13 @@ export class TableView {
       shadow.visible = on;
       if (!on) continue;
       mesh.position.set(b.x, b.y, PHYSICS.ballRadius);
+      // Spin the mesh by the simulated angular velocity (table frame) so roll, skid and english are visible.
+      const w = Math.hypot(b.wx, b.wy, b.wz);
+      if (w > 1e-6) {
+        spinAxis.set(b.wx / w, b.wy / w, b.wz / w);
+        spinQ.setFromAxisAngle(spinAxis, w * dt);
+        mesh.quaternion.premultiply(spinQ);
+      }
       shadow.position.set(b.x + 0.035, b.y - 0.05, 0.003);
     }
     world.flippers.forEach((f, i) => {
@@ -225,7 +234,8 @@ export class TableView {
 
   private buildBalls(): void {
     const geo = new THREE.SphereGeometry(PHYSICS.ballRadius, 40, 24);
-    const chrome = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.06, envMap: this.env });
+    // Polished steel with faint scuffs (roughness map) so you can see the ball roll and spin.
+    const chrome = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 1, roughnessMap: scuffTexture(), envMap: this.env });
     const shadowGeo = new THREE.PlaneGeometry(PHYSICS.ballRadius * 4.2, PHYSICS.ballRadius * 4.2);
     const shadowMat = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.75 });
     for (let i = 0; i < MAX_BALLS; i++) {
@@ -309,6 +319,34 @@ function playfieldTexture(w: number, h: number): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
+}
+
+function scuffTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = 'rgb(16,16,16)'; // base roughness ~0.06
+  g.fillRect(0, 0, c.width, c.height);
+  let seed = 1944;
+  const rand = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 70; i++) {
+    const v = 40 + Math.floor(rand() * 70);
+    g.strokeStyle = `rgb(${v},${v},${v})`;
+    g.lineWidth = 0.6 + rand() * 1.4;
+    const x = rand() * c.width;
+    const y = 12 + rand() * (c.height - 24);
+    const a = rand() * Math.PI;
+    const len = 4 + rand() * 18;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    g.stroke();
+  }
+  // One brighter maker's mark band.
+  g.fillStyle = 'rgb(90,90,90)';
+  g.fillRect(0, 62, c.width, 3);
+  return new THREE.CanvasTexture(c);
 }
 
 function blobTexture(): THREE.CanvasTexture {

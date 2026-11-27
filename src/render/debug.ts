@@ -63,7 +63,10 @@ export class DebugOverlay {
     this.readout.textContent =
       `${this.fps.toFixed(0)} fps · ${info.calls} draws · ${(info.triangles / 1000).toFixed(0)}k tris\n` +
       `sub-steps ${world.lastSubsteps} · balls ${world.balls.filter((x) => x.active).length}\n` +
-      (b ? `ball (${b.x.toFixed(2)}, ${b.y.toFixed(2)})  ${(b.speed / 10).toFixed(2)} m/s` : 'no ball') +
+      (b
+        ? `ball (${b.x.toFixed(2)}, ${b.y.toFixed(2)})  ${(b.speed / 10).toFixed(2)} m/s\n` +
+          `${b.slip > 0.05 ? 'SKIDDING' : 'rolling'} · english ${((b.wz * 60) / (2 * Math.PI)).toFixed(0)} rpm`
+        : 'no ball') +
       `\nplunger ${(world.plunger.pull * 100).toFixed(0)}%`;
   }
 }

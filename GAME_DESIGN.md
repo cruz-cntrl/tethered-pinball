@@ -18,7 +18,7 @@ No downloaded art or audio files.
 | Playfield | Bumpers, slingshots, ramps, orbits, drop targets, spinners, captive ball, kickout saucer |
 | Modes | Story missions → wizard mode, multiball, ball save + extra balls, combos + multipliers |
 | Display | Animated orange dot-matrix display (DMD) above the table |
-| Physics | Realistic-arcade: weighty, real momentum, forgiving tuning, nudge + tilt |
+| Physics | **Simulation** (real-machine values, default) with an **Arcade** profile (forgiving); rolling, spinning ball; flipper inertia; nudge + tilt |
 | Audio | **SFX only**, procedural, mixed for phone speakers. No music |
 | Replay | Local top-10 high scores with initials, attract mode + first-play tutorial |
 | Hosting | GitHub Pages via GitHub Actions |
@@ -107,10 +107,18 @@ multiball alarm, jackpot chord stinger, tilt buzzer, knocker (extra ball/replay)
 
 ## Physics (technical decision)
 
-Custom 2D physics on the playfield plane, fixed **240 Hz** with sub-stepping and swept-circle collision against
-line segments and arcs, so the ball never tunnels at high speed. Gravity = g·sin(incline). Ramps and habitrails are
-elevated 3D paths with entry/exit gates (the ball follows the path's height). Flippers are rotating capsules with
-angular velocity transfer, live catch and tap passes. All tuning numbers live in `src/config/`.
+Custom 2D physics on the playfield plane, fixed **240 Hz** with speed-adaptive sub-stepping, so the ball never
+tunnels at high speed. Ramps and habitrails (Phase 2) are elevated 3D paths with entry/exit gates.
+
+The ball is a **solid steel sphere with full spin**: it rolls at 5/7 g·sin(slope), skids after hard hits until
+playfield friction makes it grip, and picks up english (vertical-axis spin) from rubbers and rails, which
+changes how it comes off the next surface. Flippers are **rigid bodies with inertia**, driven by a power coil
+that hands over to a weak hold coil at end of stroke (a hard shot knocks a raised flipper down). Rubber
+restitution **falls off with impact speed**.
+
+Two profiles share that model: **Simulation** (default; real-machine numbers: 6.5° slope, real friction,
+deadening rubber, light flippers) and **Arcade** (7.5°, grippier, livelier rubber, stiff flippers).
+Switch with `?physics=sim|arcade`, the `F` key, or a tap on the DMD. All numbers live in `src/config/physics.ts`.
 
 ## Progression and menus
 

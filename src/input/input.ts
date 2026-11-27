@@ -9,6 +9,7 @@ export interface InputHandlers {
   onPlungerTap(): void;
   onNudge(dir: NudgeDir): void;
   onPause(): void;
+  onToggleProfile(): void;
 }
 
 const KEYS_LEFT = new Set(['KeyZ', 'ShiftLeft', 'ArrowLeft']);
@@ -80,6 +81,10 @@ export class Input {
     if (e.repeat) return;
     if (e.code === 'Escape' || e.code === 'KeyP') {
       this.h.onPause();
+      return;
+    }
+    if (e.code === 'KeyF') {
+      this.h.onToggleProfile();
       return;
     }
     this.keys.add(e.code);

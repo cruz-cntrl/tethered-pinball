@@ -16,12 +16,24 @@ npm run build     # type-check + production build into dist/
 npm run preview   # serve dist/ on http://localhost:4173
 ```
 
-URL flags: `?debug=1` draws the collision geometry over the table and shows FPS, draw calls, sub-steps and ball speed.
+URL flags: `?debug=1` draws the collision geometry over the table and shows FPS, draw calls, sub-steps, ball
+speed, skid/roll state and spin. `?physics=sim` (default) or `?physics=arcade` picks the physics profile.
+
+## Physics profiles
+
+| | Simulation (default) | Arcade |
+|---|---|---|
+| Slope | 6.5° (real machines run 6–7°) | 7.5° |
+| Ball | Rolls at 5/7 g·sin(slope), skids after hard hits, carries spin | Same model, grippier playfield |
+| Rubber | Deadens on hard hits | Livelier, near-constant bounce |
+| Flippers | Light; a hard shot knocks a raised flipper down | Stiff, hold firm |
+
+Switch in game with **`F`** or a **tap on the DMD** (the choice is kept in the URL).
 
 ## Tests
 
 ```bash
-npm run test:physics   # headless physics checks (tunnelling, plunger, cradle, flip shots, passes, multiball)
+npm run test:physics   # headless physics checks under both profiles (tunnelling, rolling, spin, flipper inertia, cradle, passes...)
 npm run test:shots     # browser smoke test + screenshots in shots/ (needs `npm run preview` running)
 ```
 
@@ -46,3 +58,4 @@ The site is then served at `https://cruz-cntrl.github.io/tethered-pinball/`.
 | Plunger | Drag down on the right edge and release (tap = auto-launch) | Hold and release `Space` |
 | Nudge | Two-finger swipe up | `X` / `.` / `↑` |
 | Pause | — (auto-pauses when hidden) | `Esc` / `P` |
+| Physics profile | Tap the DMD | `F` |
