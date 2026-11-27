@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './styles.css';
 import { PHYSICS, PROFILE_LABEL, activeProfile, applyProfile, isProfileName } from './config/physics.ts';
 import { TABLE } from './config/table.ts';
-import { World } from './physics/world.ts';
+import { World, type PinEvent } from './physics/world.ts';
 import { TableView } from './render/tableView.ts';
 import { fitCamera } from './render/camera.ts';
 import { DebugOverlay } from './render/debug.ts';
@@ -66,8 +66,66 @@ world.onHit = (tag) => {
   if (tag === 'drain' || tag === 'lost') drains++;
 };
 
+// Phase 2 house rules until the Phase 4 rules engine: banks reset 1.5 s after they are cleared, the kickback
+// re-arms for every new ball, and the DMD names what you just hit.
+const pendingResets: { bank: string; at: number }[] = [];
+let ticker: { line1: string; line2: string; until: number } | null = null;
+const spinCount = { n: 0, at: 0 };
+function announce(line1: string, line2 = '', seconds = 1.6): void {
+  ticker = { line1, line2, until: performance.now() + seconds * 1000 };
+}
+world.onEvent = (e: PinEvent) => {
+  view.onEvent(e);
+  const now = performance.now();
+  switch (e.type) {
+    case 'bankDown':
+      pendingResets.push({ bank: e.id, at: world.time + 1.5 });
+      announce(e.id === 'zombies' ? 'HORDE CLEARED' : 'RELAYS OPEN', e.id === 'zombies' ? 'CELL LOCK EXPOSED' : 'HIT THE TRANSMITTER');
+      break;
+    case 'drop': {
+      const [bank] = e.id.split(':');
+      const down = world.bankTargets(bank).filter((t) => t.down).length;
+      const total = world.bankTargets(bank).length;
+      announce(bank === 'zombies' ? 'TETHERED DOWN' : 'CHIP RELAY', `${down} / ${total}`, 1.2);
+      break;
+    }
+    case 'ramp':
+      announce(e.id === 'asylum' ? 'ASYLUM RAMP' : 'TRANSMITTER RAMP', 'MADE IT!');
+      break;
+    case 'rampFail':
+      announce('TOO WEAK', 'RAMP ROLLED BACK', 1.0);
+      break;
+    case 'holeEnter':
+      announce(e.id === 'crate' ? 'SUPPLY CRATE' : 'CELL LOCK', e.id === 'crate' ? 'RESUPPLYING...' : 'BALL SECURED', 1.2);
+      break;
+    case 'captive':
+      announce('MOTHER', 'TRANSMITTER HIT');
+      break;
+    case 'kickback':
+      announce('KICKBACK!', 'SAVED', 1.2);
+      break;
+    case 'spinnerRev':
+      spinCount.n = now - spinCount.at < 1500 ? spinCount.n + 1 : 1;
+      spinCount.at = now;
+      announce('SPINNER', `x${spinCount.n}`, 1.0);
+      break;
+    case 'rollover':
+      if (e.id.startsWith('lane')) announce(`LANE ${e.id.slice(4)}`, 'C-H-I-P', 0.9);
+      else if (e.id.startsWith('orbit') && e.ball && e.ball.vy > 0) announce(e.id === 'orbitL' ? 'LEFT ORBIT' : 'RIGHT ORBIT', '', 0.9);
+      break;
+    case 'bumper':
+      if (!ticker || ticker.until < now) announce('TESLA COIL', '', 0.5);
+      break;
+    case 'ballSearch':
+      announce('BALL SEARCH', '', 1.0);
+      break;
+    default:
+      break;
+  }
+};
+
 function ballOnPlunger(): boolean {
-  return world.balls.some((b) => b.active && world.isInShooterLane(b) && b.y < TABLE.plunger.restY + 0.6);
+  return world.playBalls.some((b) => world.isInShooterLane(b) && b.y < TABLE.plunger.restY + 0.6);
 }
 
 function setPaused(p: boolean): void {
@@ -127,18 +185,26 @@ renderer.setAnimationLoop((now) => {
     if (steps === MAX_STEPS_PER_FRAME) acc = 0; // device too slow: drop time rather than spiral
 
     world.removeInactive();
-    if (world.balls.length === 0) {
+    for (let i = pendingResets.length - 1; i >= 0; i--) {
+      if (world.time >= pendingResets[i].at) {
+        world.resetBank(pendingResets[i].bank);
+        pendingResets.splice(i, 1);
+      }
+    }
+    if (world.playBalls.length === 0) {
       serveTimer += frameDt;
       if (serveTimer >= SERVE_DELAY) {
         serveTimer = 0;
         world.serveBall();
+        for (const k of world.kickbacks) k.armed = true;
       }
     }
   }
 
   const armed = ballOnPlunger();
   plungerHint.classList.toggle('show', armed && !paused);
-  if (world.balls.length === 0) dmd.show('BALL DRAINED', `DRAINS ${drains}`);
+  if (world.playBalls.length === 0) dmd.show('BALL DRAINED', `DRAINS ${drains}`);
+  else if (ticker && ticker.until > now) dmd.show(ticker.line1, ticker.line2);
   else if (armed) dmd.show('TETHERED PINBALL', Math.floor(now / 2200) % 2 ? PROFILE_TEXT : 'PULL THE PLUNGER');
   else dmd.show('TETHERED PINBALL', PROFILE_TEXT);
 

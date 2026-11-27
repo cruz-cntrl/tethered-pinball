@@ -85,6 +85,30 @@ function report(name, ok, detail) {
   await s.ctx.close();
 }
 
+// Phase 2 elements in the real game: a ramp shot completes and a drop target falls, with no errors.
+{
+  const s = await page('elements', { width: 393, height: 852 });
+  const result = await s.p.evaluate(async () => {
+    const { world } = window.__pinball;
+    const seen = new Set();
+    const prev = world.onEvent;
+    world.onEvent = (e) => {
+      prev?.(e);
+      seen.add(e.type);
+    };
+    const m = world.table.ramps[0].mouth;
+    world.addBall(m.x, m.y - 0.5, 0, 30);
+    const t = world.bankTargets('zombies')[1];
+    world.addBall(t.x, t.y - 0.6, 0, 10);
+    await new Promise((r) => setTimeout(r, 1500));
+    return [...seen];
+  });
+  await s.p.screenshot({ path: 'shots/phone-elements.png' });
+  report('ramp + drop target work in game', result.includes('ramp') && result.includes('drop'), result.join(', '));
+  report('elements: no console errors', s.errors.length === 0, s.errors.join(' | ') || 'clean');
+  await s.ctx.close();
+}
+
 // Desktop and debug views.
 {
   const s = await page('desktop', { width: 1280, height: 800 });

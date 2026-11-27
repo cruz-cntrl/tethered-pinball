@@ -27,14 +27,12 @@ No downloaded art or audio files.
 
 ```
  ┌───────────────────────────────────────┐
- │  C   H   I   P   ← top rollover lanes  │  (skill shot + bonus multiplier)
- │      ◉ TESLA ◉     ┌─────────────┐      │
- │  ╭──     ◉        │ MOTHER      │   ──╮ │  ← left / right orbits
- │  │ spinner        │ TRANSMITTER │ ◼ ◼ │ │     (captive ball, 3-bank)
- │  │    ╱ASYLUM╲    └─────────────┘     │ │
- │  │   ╱  RAMP  ╲  [SUPPLY CRATE ◎]  ╱TX╲│ │  ← saucer starts missions
- │  │  ▮▮▮▮▮ drop targets (Tethered)  RAMP│ │
- │  │      [CELL LOCK]                    │P│  ← plunger lane
+ │        C   H   I   P   (top lanes)      │  ← skill shot / bonus multiplier
+ │  ╭───╮    ◉   ◉                ╭───╮   │  ← Tesla-coil pop bumpers
+ │  │ A │       ◉          ┌──┐  │ T │   │     Asylum (red) and Transmitter (teal)
+ │  │ S │ (spinner)        │MT│  │ X │   │     ramps loop back to their own inlane
+ │ orbit│   ◎ lock         │◍ │  │   │orbit│  MT = Mother Transmitter captive ball
+ │  │ ▼ │ ▮▮▮▮▮  ◎crate  ▼ ▮▮▮ │   │   │P│  ▮ = drop targets (5 zombies, 3 relays)
  │   ╲ ◣ sling            sling ◢ ╱      │L│
  │  out│in  ╲ flipper  flipper ╱  in│out │ │
  └───────────────────────────────────────┘
@@ -42,20 +40,20 @@ No downloaded art or audio files.
 
 | Element | TETHERED flavour | Function |
 |---|---|---|
-| 3 pop bumpers | Tesla coils, arcing on hit | Points, electrical zap, raise "Signal" level |
-| 2 slingshots | Riveted steel kickers | Classic sling kick above flippers |
-| Top lanes C-H-I-P | Chip socket rollovers | Skill shot on plunge; complete set = bonus multiplier +1 (lane change with flippers) |
-| Left orbit + spinner | Ventilation duct | Spinner points; feeds Tesla bumpers; combo shot |
-| Right orbit | Corridor loop | Combo shot; Hound Round target |
-| Asylum Ramp (left, wire) | Ward stairwell | Jackpot shot in multiball; feeds right inlane |
-| Transmitter Ramp (right, wire) | Antenna catwalk | Power Restoration shot; feeds left inlane |
-| 5-bank drop targets | Tethered zombie silhouettes | Clear the bank to light lock, used by Hold the Barricade |
-| 3-bank drop targets | Chip relays (beside captive ball) | Opens the captive-ball shot |
-| Captive ball | The Mother Transmitter | 3 hits light the Super Jackpot / wizard progress |
-| Kickout saucer | Supply Crate | Starts a lit mission, otherwise a Mystery award |
-| Cell Lock (scoop) | Asylum cell | 3 locks start **Chip Storm** multiball |
-| Inlanes / outlanes H-A-L | Halcyon rollovers | Complete set lights the left-outlane **kickback** |
-| Upper mini flipper (optional) | Rusted lever | Feeds the Transmitter Ramp |
+| 3 pop bumpers | Tesla coils, flash on hit | Kick the ball away (2.2 m/s) |
+| 2 slingshots | Riveted steel kickers, white rubber | Kick when the rubber between the posts is struck |
+| Top lanes C-H-I-P | Chip socket rollovers | Skill shot on plunge; complete set = bonus multiplier (Phase 4) |
+| Left orbit + spinner | Ventilation duct | Loops round the arch; the spinner counts revolutions |
+| Right orbit | Corridor loop | Loops round the arch the other way |
+| Asylum Ramp (left) | Ward stairwell hairpin | Climbs, hairpins, returns to the left inlane |
+| Transmitter Ramp (right) | Antenna catwalk | Climbs over the Mother Transmitter, returns to the right inlane |
+| 5-bank drop targets | Tethered zombie silhouettes | Angled bank; clearing it exposes the Cell Lock |
+| 3-bank drop targets | Chip relays | The middle relay guards the Mother Transmitter |
+| Captive ball | The Mother Transmitter | Hit it up its channel to the target switch |
+| Saucer | Supply Crate | Catches a ball, holds it, kicks it to the left flipper; starts missions (Phase 4) |
+| Scoop | Cell Lock | Behind the zombies; holds the ball, kicks it up into the bumpers; locks (Phase 4) |
+| Inlanes / outlanes | Halcyon rollovers | Lane switches; left outlane kickback |
+| Kickback | Rescue piston | Fires an outlane ball back into play when armed |
 
 ## Rules
 

@@ -44,3 +44,27 @@ Choices made where the brief was open, with the reasoning.
     0.5 m/s hit but 42% of a 3 m/s hit.
 15. **Spin is visible**: the chrome ball carries faint scuffs and a maker's band in its roughness map, and the mesh
     rotates by the simulated angular velocity, so skids, roll and english can be seen.
+16. **Layout is a shot line.** Seven major shots sit side by side at y 4.5 to 5.8 (left orbit, Asylum ramp, zombie
+    bank, Supply Crate, Transmitter ramp, relays + captive, right orbit), each lined up with a flipper. The shot-map
+    test flips from a cradle at every timing and proves all nine shots (with the Cell Lock and Mother Transmitter)
+    can be made.
+17. **Ramps are 1D tracks.** On a ramp the ball is a point moving along a sampled 3D centre line; gravity along the
+    local slope (x 5/7 for rolling) plus ramp drag drives it. This is exact for a ball confined by ramp walls,
+    cannot tunnel, and makes weak shots roll back out of the mouth (about 1.4 m/s is needed at the mouth).
+    Entry needs a direction within 50 degrees of the mouth; wider angles bounce off the lip or entrance posts.
+18. **No flat ledges.** The stuck-ball hunt found balls resting on flat ramp-box backs, a level drop bank's backs, the
+    captive channel's top and the shooter-lane gate. All are now peaked or angled (real tables do the same).
+19. **No enclosed space behind a bank.** A funnel in front of the captive ball trapped balls when its targets reset.
+    The captive ball now sits directly behind the relays (knock the middle one down to expose it), and a bar across
+    its mouth that only play balls collide with stops a dead-centre hit squeezing a play ball between the posts.
+20. **Drop-target reset pops the target up under a resting ball** after a one-second wait, shoving it clear, as a
+    real reset coil does. Without this, a ball sitting in a one-target notch blocked the reset forever.
+21. **Ball search.** A free ball still for 3 s away from the flippers and plunger makes the machine pulse its coils
+    (pop nearby targets, fire touching bumpers, eject saucers). It fired once in five minutes of 3-ball play.
+22. **Slingshots fire only on the rubber between their end posts** (the middle 76% of the face), like real sling
+    switches. Firing on the end posts made the post pass almost impossible.
+23. **The saucer catches balls up to 2.4 m/s** (Simulation). At 1.6 m/s it rejected almost every direct flipper shot.
+24. **Kickback geometry.** The orbit exit curve's underside is a 45-degree deflector above the divider post, so a
+    kickback shot up the outlane is turned right, over the post, back into play.
+25. **Phase 2 house rules** live in `main.ts` until the Phase 4 rules engine: banks reset 1.5 s after clearing, the
+    kickback re-arms each ball, and the DMD names each element as it is hit.

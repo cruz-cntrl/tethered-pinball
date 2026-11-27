@@ -51,6 +51,8 @@ export const MATERIALS = {
   rubber: { e: 0.85, falloff: 0.035, mu: 0.35 },
   post: { e: 0.8, falloff: 0.03, mu: 0.3 },
   gate: { e: 0.2, falloff: 0, mu: 0.05 },
+  /** Drop targets: they swing back as they fall, so they return little energy. */
+  target: { e: 0.35, falloff: 0.02, mu: 0.2 },
 } satisfies Record<string, Material>;
 export type MaterialName = keyof typeof MATERIALS;
 
@@ -102,6 +104,36 @@ export const NUDGE = {
   cooldown: 0.45,
 };
 
+/** Active playfield elements (Phase 2). Speeds in units/s (10 u/s = 1 m/s). */
+export const ELEMENTS = {
+  /** Pop bumper: speed added along the contact normal when the skirt switch closes. */
+  bumperKick: 22,
+  bumperMin: 0.3,
+  /** Slingshot: speed added off the kicking face. */
+  slingKick: 18,
+  slingMin: 1.2,
+  /** Slowest front hit that knocks a drop target down. */
+  dropMin: 1.0,
+  /** Saucer / scoop: the ball centre must pass within captureRadius, slower than captureSpeed. */
+  holeCaptureRadius: 0.11,
+  holeCaptureSpeed: 24,
+  /** Kickback in the left outlane. */
+  kickbackSpeed: 30,
+  /** Ramps: extra rolling loss on plastic/wire, entry acceptance cone, speed kept when dropping back to the
+   *  playfield, and the bounce off the entrance lip when a shot is too far off-line. */
+  rampDrag: 1.2,
+  rampAcceptDeg: 50,
+  rampExitKeep: 0.9,
+  rampRejectBounce: 0.4,
+  /** Spinner: radians per unit of crossing speed, friction (1/s), share of ball speed kept passing it. */
+  spinnerGain: 5,
+  spinnerFriction: 1.4,
+  spinnerKeep: 0.97,
+  /** Ball search: a free ball that has not moved for this long (away from the flippers and plunger) makes the
+   *  machine fire its coils, as real machines do. */
+  ballSearchAfter: 3,
+};
+
 // ---------------------------------------------------------------------------------------------------------
 // Profiles
 
@@ -113,6 +145,7 @@ interface Profile {
   materials: Record<MaterialName, Material>;
   flipper: Partial<typeof FLIPPER>;
   plunger: Partial<typeof PLUNGER>;
+  elements: Partial<typeof ELEMENTS>;
 }
 
 const PROFILES: Record<ProfileName, Profile> = {
@@ -124,7 +157,9 @@ const PROFILES: Record<ProfileName, Profile> = {
       rubber: { e: 0.85, falloff: 0.035, mu: 0.35 },
       post: { e: 0.8, falloff: 0.03, mu: 0.3 },
       gate: { e: 0.2, falloff: 0, mu: 0.05 },
+      target: { e: 0.35, falloff: 0.02, mu: 0.2 },
     },
+    elements: { bumperKick: 22, slingKick: 18, slingMin: 1.2, holeCaptureSpeed: 24, rampDrag: 1.2 },
     flipper: { upAccel: 5000, upMaxOmega: 48, holdAccel: 700, inertia: 2.0, restBounce: 0.2, rubber: { e: 0.8, falloff: 0.04, mu: 0.35 } },
     plunger: { maxSpeed: 40 },
   },
@@ -136,7 +171,9 @@ const PROFILES: Record<ProfileName, Profile> = {
       rubber: { e: 0.72, falloff: 0.01, mu: 0.14 },
       post: { e: 0.6, falloff: 0.01, mu: 0.12 },
       gate: { e: 0.2, falloff: 0, mu: 0.05 },
+      target: { e: 0.3, falloff: 0, mu: 0.1 },
     },
+    elements: { bumperKick: 26, slingKick: 18, slingMin: 2.0, holeCaptureSpeed: 28, rampDrag: 0.8 },
     flipper: { upAccel: 4000, upMaxOmega: 42, holdAccel: 2500, inertia: 6.0, restBounce: 0, rubber: { e: 0.55, falloff: 0, mu: 0.12 } },
     plunger: { maxSpeed: 36 },
   },
@@ -151,6 +188,7 @@ export function applyProfile(name: ProfileName): void {
   for (const k of Object.keys(p.materials) as MaterialName[]) Object.assign(MATERIALS[k], p.materials[k]);
   Object.assign(FLIPPER, p.flipper);
   Object.assign(PLUNGER, p.plunger);
+  Object.assign(ELEMENTS, p.elements);
   activeProfile = name;
 }
 

@@ -3,7 +3,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PHYSICS } from '../config/physics.ts';
 import type { Point, TableDef, WallDef } from '../config/table.ts';
-import type { World } from '../physics/world.ts';
+import type { PinEvent, World } from '../physics/world.ts';
+import { ElementsView } from './elementsView.ts';
 import type { Flipper } from '../physics/flipper.ts';
 
 const MAX_BALLS = 6;
@@ -29,6 +30,9 @@ export class TableView {
   private readonly plunger = new THREE.Group();
   private shake = 0;
   private readonly env: THREE.Texture;
+  private readonly elements: ElementsView;
+  private readonly chrome: THREE.MeshStandardMaterial;
+  private readonly captiveMat: THREE.MeshStandardMaterial;
 
   constructor(renderer: THREE.WebGLRenderer, table: TableDef, world: World) {
     const { scene } = this;
@@ -43,6 +47,11 @@ export class TableView {
     this.tilt.add(this.field);
     scene.add(this.tilt);
 
+    this.elements = new ElementsView(this.field, table, world, this.env);
+    // Polished steel with faint scuffs (roughness map) so you can see the ball roll and spin.
+    this.chrome = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 1, roughnessMap: scuffTexture(), envMap: this.env });
+    // The Mother Transmitter's captive ball: dark steel with a teal signal glow.
+    this.captiveMat = new THREE.MeshStandardMaterial({ color: 0x3a4a4c, metalness: 1, roughness: 0.25, envMap: this.env, emissive: 0x20ffd8, emissiveIntensity: 0.35 });
     this.buildCabinet(table);
     this.buildWalls(table);
     this.buildPosts(table);
@@ -56,6 +65,11 @@ export class TableView {
     for (const [x, y] of [[-0.3, -0.9], [table.width + 0.3, -0.9], [-0.3, table.height + 0.15], [table.width + 0.3, table.height + 0.15]]) {
       this.framePoints.push(this.field.localToWorld(new THREE.Vector3(x, y, 0.6)));
     }
+  }
+
+  /** Gameplay events drive flashes and animations. */
+  onEvent(e: PinEvent): void {
+    this.elements.onEvent(e);
   }
 
   /** Cabinet shake from nudges (0..1). */
@@ -72,7 +86,9 @@ export class TableView {
       mesh.visible = on;
       shadow.visible = on;
       if (!on) continue;
-      mesh.position.set(b.x, b.y, PHYSICS.ballRadius);
+      const sink = b.held ? -0.07 : 0; // settles into a saucer or scoop
+      mesh.position.set(b.x, b.y, PHYSICS.ballRadius + b.z + sink);
+      mesh.material = b.captive ? this.captiveMat : this.chrome;
       // Spin the mesh by the simulated angular velocity (table frame) so roll, skid and english are visible.
       const w = Math.hypot(b.wx, b.wy, b.wz);
       if (w > 1e-6) {
@@ -80,8 +96,10 @@ export class TableView {
         spinQ.setFromAxisAngle(spinAxis, w * dt);
         mesh.quaternion.premultiply(spinQ);
       }
-      shadow.position.set(b.x + 0.035, b.y - 0.05, 0.003);
+      shadow.position.set(b.x + 0.035, b.y - 0.05, b.z + 0.003);
+      shadow.visible = !b.held;
     }
+    this.elements.sync(world, dt);
     world.flippers.forEach((f, i) => {
       const m = this.flippers[i];
       m.position.set(f.px, f.py, 0);
@@ -151,18 +169,31 @@ export class TableView {
     const guides: THREE.BufferGeometry[] = [];
     const rubbers: THREE.BufferGeometry[] = [];
     const caps: THREE.BufferGeometry[] = [];
+    const bands: THREE.BufferGeometry[] = [];
     for (const w of table.walls) {
-      if (w.look === 'rail' || w.look === 'guide' || w.look === 'gate') {
+      if (w.look === 'none') continue;
+      if (w.look === 'rail' || w.look === 'guide' || w.look === 'gate' || w.look === 'rampBox') {
         const into = w.look === 'rail' ? rails : guides;
         const thick = w.look === 'rail' ? 0.07 : w.look === 'gate' ? 0.02 : 0.05;
         const tall = w.look === 'rail' ? 0.5 : w.look === 'gate' ? 0.22 : 0.32;
         polylineBoxes(w, thick, tall, into);
+      } else if (w.look === 'slingFace') {
+        // White rubber band across the kicking face.
+        polylineBoxes(w, 0.05, 0.2, bands);
+      } else if (w.look === 'sling') {
+        const shape = new THREE.Shape(w.points.map(([x, y]) => new THREE.Vector2(x, y)));
+        rubbers.push(new THREE.ExtrudeGeometry(shape, { depth: 0.24, bevelEnabled: false }));
+        // Each sling gets its own plastic so it can flash when it fires.
+        const mat = plastic.clone();
+        this.field.add(new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.035, bevelEnabled: false }).translate(0, 0, 0.3), mat));
+        this.elements.addFlash((w.tag ?? '').replace('Body', ''), mat, 3);
       } else {
         const shape = new THREE.Shape(w.points.map(([x, y]) => new THREE.Vector2(x, y)));
         rubbers.push(new THREE.ExtrudeGeometry(shape, { depth: 0.24, bevelEnabled: false }));
         caps.push(new THREE.ExtrudeGeometry(shape, { depth: 0.035, bevelEnabled: false }).translate(0, 0, 0.3));
       }
     }
+    if (bands.length) this.field.add(new THREE.Mesh(mergeGeometries(bands), new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.7 })));
     if (rails.length) this.field.add(new THREE.Mesh(mergeGeometries(rails), steel));
     if (guides.length) this.field.add(new THREE.Mesh(mergeGeometries(guides), guideMat));
     if (rubbers.length) this.field.add(new THREE.Mesh(mergeGeometries(rubbers), rubber));
@@ -172,25 +203,25 @@ export class TableView {
   private buildPosts(table: TableDef): void {
     const postGeo: THREE.BufferGeometry[] = [];
     const bumperBase: THREE.BufferGeometry[] = [];
-    const bumperCap: THREE.BufferGeometry[] = [];
     const coil: THREE.BufferGeometry[] = [];
+    const cap = new THREE.MeshStandardMaterial({ color: 0x1f6f68, emissive: 0x00e0c0, emissiveIntensity: 0.9, roughness: 0.3, transparent: true, opacity: 0.9 });
     for (const p of table.posts) {
       if (p.look === 'post') {
         postGeo.push(new THREE.CylinderGeometry(p.r, p.r, 0.3, 20).rotateX(Math.PI / 2).translate(p.x, p.y, 0.15));
       } else {
         bumperBase.push(new THREE.CylinderGeometry(p.r, p.r, 0.26, 32).rotateX(Math.PI / 2).translate(p.x, p.y, 0.13));
-        bumperCap.push(new THREE.CylinderGeometry(p.r * 1.12, p.r * 1.12, 0.06, 32).rotateX(Math.PI / 2).translate(p.x, p.y, 0.31));
+        const capMat = cap.clone();
+        this.field.add(new THREE.Mesh(new THREE.CylinderGeometry(p.r * 1.12, p.r * 1.12, 0.06, 32).rotateX(Math.PI / 2).translate(p.x, p.y, 0.31), capMat));
+        this.elements.addFlash(p.tag ?? 'bumper', capMat, 4);
         coil.push(new THREE.CylinderGeometry(0.03, 0.07, 0.3, 12).rotateX(Math.PI / 2).translate(p.x, p.y, 0.49));
       }
     }
     const post = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.7 });
     const base = new THREE.MeshStandardMaterial({ color: 0x23282c, roughness: 0.5, metalness: 0.6, envMap: this.env });
-    const cap = new THREE.MeshStandardMaterial({ color: 0x1f6f68, emissive: 0x00e0c0, emissiveIntensity: 0.9, roughness: 0.3, transparent: true, opacity: 0.9 });
     const copper = new THREE.MeshStandardMaterial({ color: 0xc46a2c, roughness: 0.3, metalness: 1, envMap: this.env });
     if (postGeo.length) this.field.add(new THREE.Mesh(mergeGeometries(postGeo), post));
     if (bumperBase.length) {
       this.field.add(new THREE.Mesh(mergeGeometries(bumperBase), base));
-      this.field.add(new THREE.Mesh(mergeGeometries(bumperCap), cap));
       this.field.add(new THREE.Mesh(mergeGeometries(coil), copper));
     }
   }
@@ -234,12 +265,10 @@ export class TableView {
 
   private buildBalls(): void {
     const geo = new THREE.SphereGeometry(PHYSICS.ballRadius, 40, 24);
-    // Polished steel with faint scuffs (roughness map) so you can see the ball roll and spin.
-    const chrome = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 1, roughnessMap: scuffTexture(), envMap: this.env });
     const shadowGeo = new THREE.PlaneGeometry(PHYSICS.ballRadius * 4.2, PHYSICS.ballRadius * 4.2);
     const shadowMat = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.75 });
     for (let i = 0; i < MAX_BALLS; i++) {
-      const ball = new THREE.Mesh(geo, chrome);
+      const ball = new THREE.Mesh(geo, this.chrome);
       const shadow = new THREE.Mesh(shadowGeo, shadowMat);
       ball.visible = shadow.visible = false;
       this.balls.push(ball);

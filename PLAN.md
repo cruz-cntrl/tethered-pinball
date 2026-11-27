@@ -19,11 +19,19 @@ Status key: ☐ to do · ◐ in progress · ☑ done. ⛓ = dependency, ⚠ = bl
 - ☑ Realism upgrade (owner request): rolling + spinning ball, skid-to-roll, english, flipper inertia with power/hold coils,
   speed-dependent rubber; Simulation profile (default) + Arcade profile; 36 checks across both profiles
 
-## Phase 2: Playfield elements ⛓ Phase 1
-- ☐ Pop bumpers, slingshots, rollovers, spinner
-- ☐ Drop target banks (5 + 3) with reset
-- ☐ Ramps / orbits as elevated paths with gates
-- ☐ Captive ball, Supply Crate saucer, Cell Lock scoop, kickback
+## Phase 2: Playfield elements ⛓ Phase 1 · ☑ complete
+- ☑ Pop bumpers (Tesla coils), kicking slingshots (only the rubber between the end posts fires them), rollovers
+  (C-H-I-P top lanes, orbit switches, inlanes/outlanes), spinner
+- ☑ Drop target banks: 5 zombies (angled) + 3 chip relays, front-hit only, reset that pops a target up under a ball
+- ☑ Asylum and Transmitter ramps as 3D tracks (real climb physics: weak shots roll back, off-line shots bounce off);
+  left/right orbits with exit curves that keep balls out of the outlanes
+- ☑ Mother Transmitter captive ball behind the middle relay, Supply Crate saucer, Cell Lock scoop, kickback
+- ☑ Ball search (machine fires its coils when a ball is stranded), gameplay event API for Phase 4
+- ☑ Rendering: ramps, targets, inserts, spinner, saucer/scoop, kickback, captive ball, event flashes, DMD ticker
+- ☑ Tests: element checks, **shot map** (every major shot makeable from a flipper), **stuck-ball hunt** (5 min of
+  3-ball play), both profiles: 76 physics checks + 11 browser checks
+- ⚠ Balance note for Phase 4: from a cradle, left orbit, Supply Crate and Mother Transmitter have narrow Simulation
+  timing windows (precision shots); widen if playtesting finds them frustrating
 
 ## Phase 3: 3D presentation ⛓ Phase 2 (can start in parallel with the art for cabinet and rails)
 - ☐ Procedural cabinet, wood, steel, glass, playfield art + inserts
@@ -31,6 +39,7 @@ Status key: ☐ to do · ◐ in progress · ☑ done. ⛓ = dependency, ⚠ = bl
 - ☐ Quality tiers + auto-drop
 
 ## Phase 4: DMD + rules engine ⛓ Phase 2
+- ☐ Replace the Phase 2 house rules in `main.ts` (auto bank reset, kickback re-arm, DMD ticker)
 - ☐ 128×32 DMD renderer, font, animation system
 - ☐ Scoring, skill shot, combos, multipliers, bonus count
 - ☐ Missions 1–5, Chip Storm multiball, jackpots, ball save, extra balls, tilt

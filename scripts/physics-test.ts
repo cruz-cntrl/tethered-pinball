@@ -2,8 +2,8 @@
 // Node runs this TypeScript directly (type stripping), importing the same modules the game uses.
 // Every check runs under both physics profiles (sim and arcade).
 import { PHYSICS, PROFILE_LABEL, activeProfile, applyProfile, type ProfileName } from '../src/config/physics.ts';
-import { TABLE } from '../src/config/table.ts';
-import { World, type Ball } from '../src/physics/world.ts';
+import { TABLE, type TableDef } from '../src/config/table.ts';
+import { World, segmentsCross, type Ball, type PinEvent } from '../src/physics/world.ts';
 import type { Flipper } from '../src/physics/flipper.ts';
 
 const DT = 1 / PHYSICS.hz;
@@ -26,6 +26,20 @@ function rng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Outer walls plus one plain post: open space for unit physics checks. */
+const OPEN: TableDef = {
+  ...TABLE,
+  walls: [TABLE.walls[0]],
+  posts: [{ x: 2.4, y: 6.0, r: 0.3, material: 'post', tag: 'testPost', look: 'post' }],
+  dropBanks: [],
+  rollovers: [],
+  spinners: [],
+  holes: [],
+  kickbacks: [],
+  ramps: [],
+  captives: [],
+};
 
 function run(w: World, seconds: number, each?: (t: number) => boolean | void): void {
   const steps = Math.round(seconds / DT);
@@ -60,13 +74,6 @@ function cradled(side: 'left' | 'right'): { w: World; b: Ball; f: Flipper } {
   return { w, b, f };
 }
 
-function segmentsCross(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean {
-  const d1 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
-  const d2 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
-  const d3 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-  const d4 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
-  return d1 * d2 < 0 && d3 * d4 < 0;
-}
 
 function suite(): void {
   // 1. Tunnelling: thousands of max-speed shots with random flipping. The ball centre must never cross a solid
@@ -95,9 +102,10 @@ function suite(): void {
       const a = rand() * Math.PI * 2;
       const speed = PHYSICS.maxSpeed * (0.6 + rand() * 0.4);
       const b = w.addBall(x, y, Math.cos(a) * speed, Math.sin(a) * speed);
-      w.onSubstep = (ball, px, py) => {
+      w.onSubstep = (ball, px, py, jumped) => {
+        if (jumped || ball !== b) return;
         for (const s of w.segments) {
-          if (s.oneWay) continue;
+          if (s.oneWay || !s.enabled) continue;
           if (segmentsCross(px, py, ball.x, ball.y, s.ax, s.ay, s.bx, s.by)) crossings++;
         }
         for (const f of w.flippers) if (flipperGap(ball, f) < -R * 0.5) deepFlipper++;
@@ -191,10 +199,10 @@ function suite(): void {
         peak = Math.max(peak, b.y);
       });
       best = Math.max(best, peak);
-      if (peak > 6.3) reachUpper.push(ms);
+      if (peak > 4.4) reachUpper.push(ms);
     }
     const window = reachUpper.length ? `${reachUpper[0]}-${reachUpper[reachUpper.length - 1]} ms` : 'none';
-    check('flip from cradle reaches upper field', reachUpper.length >= 5, `best peak y ${best.toFixed(2)}, ${reachUpper.length} re-flip delays work (${window})`);
+    check('flip from cradle reaches shot line', reachUpper.length >= 10, `best peak y ${best.toFixed(2)}, ${reachUpper.length} re-flip delays work (${window})`);
   }
 
   // 6. Passes: from a left cradle, drop the flipper, then press it for a moment; the right flipper is held.
@@ -202,13 +210,13 @@ function suite(): void {
   {
     const tap: string[] = [];
     const post: string[] = [];
-    for (let drop = 0; drop <= 400; drop += 10) {
+    for (let drop = 0; drop <= 700; drop += 10) {
       for (let hold = 10; hold <= 90; hold += 10) {
         const { w, b, f } = cradled('left');
         w.rightFlipper.pressed = true;
         let banked = false;
         w.onHit = (tag) => {
-          if (tag === 'slingR') banked = true;
+          if (tag === 'slingR' || tag === 'slingBodyR') banked = true;
         };
         f.pressed = false;
         run(w, drop / 1000);
@@ -250,7 +258,7 @@ function suite(): void {
     let simulated = 0;
     for (let round = 0; round < 100; round++) {
       w.removeInactive();
-      while (w.balls.length < 3) w.addBall(1 + rand() * 2.8, 8 + rand(), (rand() - 0.5) * 30, (rand() - 0.5) * 30);
+      while (w.playBalls.length < 3) w.addBall(1 + rand() * 2.8, 8 + rand(), (rand() - 0.5) * 30, (rand() - 0.5) * 30);
       run(w, 3, (t) => {
         w.leftFlipper.pressed = Math.sin(t * 9 + round) > 0.3;
         w.rightFlipper.pressed = Math.cos(t * 7 + round) > 0.3;
@@ -264,7 +272,7 @@ function suite(): void {
 
   // R1. Rolling: a ball rolling from rest accelerates at 5/7 g sin(slope) (a solid sphere), not g sin(slope).
   {
-    const w = new World(TABLE);
+    const w = new World(OPEN);
     const b = w.addBall(1.1, 5.0);
     const T = 0.25;
     run(w, T);
@@ -275,8 +283,8 @@ function suite(): void {
 
   // R2. Skid to roll: a ball struck with no spin skids, then grips and rolls at 5/7 of its speed.
   {
-    const w = new World(TABLE);
-    const b = w.addBall(2.0, 5.0, 4, 0, false);
+    const w = new World(OPEN);
+    const b = w.addBall(1.0, 5.0, 4, 0, false);
     let gripAt = -1;
     run(w, 0.3, (t) => {
       if (gripAt < 0 && b.slip < 1e-3) gripAt = t;
@@ -312,8 +320,8 @@ function suite(): void {
   // R4. Rubber deadens at speed: a bumper returns a smaller share of a hard hit than of a soft one.
   {
     const bounce = (v: number): number => {
-      const w = new World(TABLE);
-      const post = w.posts.find((p) => p.tag === 'bumper3')!;
+      const w = new World(OPEN);
+      const post = w.posts.find((p) => p.tag === 'testPost')!;
       const b = w.addBall(post.x, post.y - post.r - w.R - 0.3, 0, v);
       let out = 0;
       run(w, 0.3, () => {
@@ -331,8 +339,8 @@ function suite(): void {
 
   // R5. English: a glancing hit on rubber puts vertical-axis spin on the ball.
   {
-    const w = new World(TABLE);
-    const post = w.posts.find((p) => p.tag === 'bumper3')!;
+    const w = new World(OPEN);
+    const post = w.posts.find((p) => p.tag === 'testPost')!;
     const b = w.addBall(post.x + 0.25, post.y - 0.9, 0, 12);
     let spin = 0;
     run(w, 0.2, () => {
@@ -341,6 +349,294 @@ function suite(): void {
     check('glancing rubber hit adds spin', spin > 5, `${((spin * 60) / (2 * Math.PI)).toFixed(0)} rpm about the vertical axis`);
   }
 
+
+  // ======================================================================================================
+  // Phase 2: playfield elements
+
+  /** Run until a matching event or timeout; returns the event (or null). */
+  function until(w: World, seconds: number, match: (e: PinEvent) => boolean, each?: (t: number) => void): PinEvent | null {
+    let found: PinEvent | null = null;
+    const prev = w.onEvent;
+    w.onEvent = (e) => {
+      prev?.(e);
+      if (!found && match(e)) found = e;
+    };
+    run(w, seconds, (t) => {
+      each?.(t);
+      return found !== null;
+    });
+    w.onEvent = prev;
+    return found;
+  }
+
+  // E1. Pop bumper: a ball rolling gently into a Tesla coil is fired away faster than it arrived.
+  {
+    const w = new World(TABLE);
+    const post = w.posts.find((p) => p.tag === 'bumper3')!;
+    const b = w.addBall(post.x, post.y - post.r - w.R - 0.2, 0, 2);
+    const e = until(w, 0.5, (x) => x.type === 'bumper');
+    run(w, 0.01);
+    check('pop bumper kicks', !!e && b.speed > 15, `in at 0.2 m/s, out at ${(b.speed / 10).toFixed(2)} m/s`);
+  }
+
+  // E2. Slingshot: a ball rolling onto the kicking face is fired back across the table.
+  {
+    const w = new World(TABLE);
+    const b = w.addBall(1.6, 3.2, -1.5, -2.5);
+    const e = until(w, 1.0, (x) => x.type === 'sling');
+    run(w, 0.01);
+    check('slingshot kicks', !!e && b.speed > 12, `${e ? e.id : 'no kick'}, out at ${(b.speed / 10).toFixed(2)} m/s`);
+  }
+
+  // E3. Drop targets: a front hit knocks one down; a hit from behind does not; a dropped target lets balls through.
+  {
+    const w = new World(TABLE);
+    const t = w.bankTargets('zombies')[2];
+    const b = w.addBall(t.x, t.y - 0.6, 0, 8);
+    const front = until(w, 0.5, (x) => x.type === 'drop');
+    const w2 = new World(TABLE);
+    const t2 = w2.bankTargets('zombies')[2];
+    w2.addBall(t2.x, t2.y + t2.depth + 0.5, 0, -8);
+    const back = until(w2, 0.5, (x) => x.type === 'drop');
+    run(w, 0.4);
+    check('drop target: front hit drops it', !!front && t.down && !back, `front ${front ? front.id : 'none'}, from behind ${back ? 'DROPPED (wrong)' : 'stays up'}`);
+    void b;
+    // Two neighbours down leave a ball-sized gap; a ball fired at it goes through.
+    const nb = w.bankTargets('zombies')[3];
+    w.addBall(nb.x - nb.fx * 0.6, nb.y - nb.fy * 0.6, -nb.fx * 8, -nb.fy * 8);
+    until(w, 0.5, (x) => x.type === 'drop' && x.id === 'zombies:3');
+    const gx = (t.x + nb.x) / 2;
+    const gy = (t.y + nb.y) / 2;
+    const thru = w.addBall(gx - t.fx * 0.6, gy - t.fy * 0.6, -t.fx * 8, -t.fy * 8);
+    run(w, 0.3);
+    check('dropped targets let the ball through', thru.y > gy + 0.3, `ball reached y ${thru.y.toFixed(2)} (gap at ${gy.toFixed(2)})`);
+    // Bank reset waits for a ball sitting in the way.
+    for (const x of w.bankTargets('zombies')) {
+      if (!x.down) {
+        const bb = w.addBall(x.x, x.y - 0.5, 0, 9);
+        void bb;
+      }
+    }
+    const all = until(w, 1.5, (x) => x.type === 'bankDown');
+    for (const x of w.playBalls) x.active = false; // table quiet, so nothing re-drops a target
+    w.removeInactive();
+    w.resetBank('zombies');
+    run(w, 0.2);
+    const up = w.bankTargets('zombies').every((x) => !x.down);
+    check('bank goes down and resets', !!all && up, `${all ? 'bank down event' : 'no bank event'}, reset ${up ? 'complete' : 'pending'}`);
+    // A ball resting where a target rises: the reset waits, then pops the target up and shoves the ball clear.
+    const w3 = new World(TABLE);
+    const t3 = w3.bankTargets('zombies')[1];
+    t3.down = true;
+    t3.segments.forEach((k) => (w3.segments[k].enabled = false));
+    const sitter = w3.addBall(t3.x, t3.y);
+    w3.resetBank('zombies');
+    let poppedAt = -1;
+    run(w3, 2, (tt) => {
+      if (poppedAt < 0 && !t3.down) poppedAt = tt;
+    });
+    const clearOf = Math.hypot(sitter.x - t3.x, sitter.y - t3.y) > t3.halfWidth;
+    check('reset pops a target under a resting ball', poppedAt > 0 && poppedAt < 1.3 && clearOf, `popped after ${poppedAt.toFixed(2)} s, ball ${clearOf ? 'shoved clear' : 'NOT clear'}`);
+  }
+
+  // E4. Ramps: a firm shot rides the ramp to its inlane; a weak one rolls back out; an off-line one bounces off.
+  for (const ramp of TABLE.ramps) {
+    const m = ramp.mouth;
+    const make = (speed: number, angleDeg: number): { w: World; b: Ball; e: PinEvent | null } => {
+      const w = new World(TABLE);
+      const a = ((m.dirDeg + angleDeg) * Math.PI) / 180;
+      const b = w.addBall(m.x - Math.cos(a) * 0.6, m.y - Math.sin(a) * 0.6, Math.cos(a) * speed, Math.sin(a) * speed);
+      const e = until(w, 4, (x) => (x.type === 'ramp' || x.type === 'rampFail' || x.type === 'rampReject') && x.id === ramp.id);
+      return { w, b, e };
+    };
+    let minMake = 0;
+    for (let v = 5; v <= 40; v += 0.5) {
+      if (make(v, 0).e?.type === 'ramp') {
+        minMake = v;
+        break;
+      }
+    }
+    const firm = make(30, 0);
+    const exitOk = firm.e?.type === 'ramp' && Math.abs(firm.b.x - ramp.path[ramp.path.length - 1][0]) < 0.3;
+    const weak = make(minMake - 2, 0);
+    const off = make(25, 60);
+    check(`${ramp.id} ramp: firm shot rides to the inlane`, !!exitOk, `needs ${(minMake / 10).toFixed(2)} m/s at the mouth; exits at (${firm.b.x.toFixed(2)}, ${firm.b.y.toFixed(2)})`);
+    check(`${ramp.id} ramp: weak shot rolls back`, weak.e?.type === 'rampFail' && weak.b.y < m.y, `${weak.e?.type ?? 'nothing'} at ${((minMake - 2) / 10).toFixed(2)} m/s`);
+    let entered = false;
+    {
+      const w = new World(TABLE);
+      const a = ((m.dirDeg + 60) * Math.PI) / 180;
+      w.addBall(m.x - Math.cos(a) * 0.6, m.y - Math.sin(a) * 0.6, Math.cos(a) * 25, Math.sin(a) * 25);
+      entered = !!until(w, 2, (x) => x.type === 'rampEnter');
+    }
+    check(`${ramp.id} ramp: off-line shot rejected`, !entered, `60 deg off-line: ${off.e?.type === 'rampReject' ? 'bounced off the lip' : 'hit the entrance post'}, never entered`);
+  }
+
+  // E5. Saucer and scoop: a ball that arrives slowly is caught, held, then kicked out; a fast ball skims over.
+  for (const hole of TABLE.holes) {
+    const w = new World(TABLE);
+    if (hole.id === 'lock') for (const t of w.bankTargets('zombies')) t.down = true, t.segments.forEach((i) => (w.segments[i].enabled = false));
+    const b = w.addBall(hole.x, hole.y - 0.5, 0, 4);
+    const caught = until(w, 1, (x) => x.type === 'holeEnter' && x.id === hole.id);
+    const t0 = w.time;
+    const ejected = until(w, 3, (x) => x.type === 'holeEject' && x.id === hole.id);
+    const held = w.time - t0;
+    run(w, 0.3);
+    const away = Math.hypot(b.x - hole.x, b.y - hole.y) > 0.3;
+    const w2 = new World(TABLE);
+    if (hole.id === 'lock') for (const t of w2.bankTargets('zombies')) t.down = true, t.segments.forEach((i) => (w2.segments[i].enabled = false));
+    w2.addBall(hole.x, hole.y - 0.6, 0, 30);
+    const skim = until(w2, 0.05, (x) => x.type === 'holeEnter'); // first pass only
+    check(`${hole.id} ${hole.kind}: catch, hold, eject`, !!caught && !!ejected && away && !skim, `held ${held.toFixed(2)} s, ejected ${away ? 'clear' : 'NOT clear'}; 3 m/s ball ${skim ? 'CAUGHT (wrong)' : 'skims over'}`);
+  }
+
+  // E6. Mother Transmitter: with the relays down, a shot through the funnel drives the captive ball to its
+  //     target; across 300 random hits the captive ball never leaves its channel.
+  {
+    const rand = rng(77);
+    let hits = 0;
+    let escaped = 0;
+    for (let i = 0; i < 300; i++) {
+      const w = new World(TABLE);
+      for (const t of w.bankTargets('relays')) {
+        t.down = true;
+        t.segments.forEach((k) => (w.segments[k].enabled = false));
+      }
+      const cap = w.balls.find((x) => x.captive)!;
+      const c = TABLE.captives[0];
+      const sp = 6 + rand() * 40;
+      const a = ((70 + rand() * 40) * Math.PI) / 180;
+      w.addBall(c.x + (rand() - 0.5) * 0.3, 4.4, Math.cos(a) * sp, Math.sin(a) * sp);
+      if (until(w, 2, (x) => x.type === 'captive')) hits++;
+      run(w, 1);
+      if (Math.abs(cap.x - c.x) > 0.17 || cap.y < c.restY - 0.05 || cap.y > 6.35) escaped++;
+    }
+    check('captive ball: hit registers, never escapes', hits > 30 && escaped === 0, `${hits}/300 random shots reached the target, ${escaped} escapes`);
+  }
+
+  // E7. Spinner: a ball up the left orbit spins it.
+  {
+    const w = new World(TABLE);
+    let revs = 0;
+    w.onEvent = (e) => {
+      if (e.type === 'spinnerRev') revs++;
+    };
+    w.addBall(0.3, 5.3, 0, 22);
+    run(w, 3);
+    check('spinner spins', revs >= 3, `${revs} revolutions from a 2.2 m/s orbit shot`);
+  }
+
+  // E8. Kickback: an armed kickback returns an outlane ball to play.
+  {
+    const w = new World(TABLE);
+    const b = w.addBall(0.235, 2.4, 0, -1);
+    const k = until(w, 2, (x) => x.type === 'kickback');
+    let peak = 0;
+    run(w, 1.5, () => {
+      peak = Math.max(peak, b.y);
+    });
+    check('kickback saves the outlane', !!k && peak > 3.6 && b.active, `peak y ${peak.toFixed(2)}, ball ${b.active ? 'still in play' : 'drained'}`);
+  }
+
+  // E9. Shot map: from a cradle on each flipper, drop and re-flip at every timing; record what each flip hits
+  //     first. Every major shot must be makeable, and the windows show how hard each one is.
+  {
+    const majors = (e: PinEvent): string | null => {
+      if (e.type === 'rollover' && e.id === 'orbitL' && e.ball && e.ball.vy > 0) return 'left orbit';
+      if (e.type === 'rollover' && e.id === 'orbitR' && e.ball && e.ball.vy > 0) return 'right orbit';
+      if (e.type === 'rampEnter') return e.id === 'asylum' ? 'Asylum ramp' : 'Transmitter ramp';
+      if (e.type === 'drop') return e.id.startsWith('zombies') ? 'zombie targets' : 'relay targets';
+      if (e.type === 'holeEnter' && e.id === 'crate') return 'Supply Crate';
+      if (e.type === 'holeEnter' && e.id === 'lock') return 'Cell Lock';
+      if (e.type === 'captive') return 'Mother Transmitter';
+      return null;
+    };
+    const shots = new Map<string, string[]>();
+    const tally = (prep: (w: World) => void, label: string): void => {
+      for (const side of ['left', 'right'] as const) {
+        for (let ms = 120; ms <= 760; ms += 8) {
+          const { w, f } = cradled(side);
+          prep(w);
+          f.pressed = false;
+          run(w, ms / 1000);
+          f.pressed = true;
+          const e = until(w, 2.5, (x) => majors(x) !== null, (t) => {
+            if (t > 0.3) f.pressed = false;
+          });
+          if (!e) continue;
+          const name = majors(e)!;
+          if (label && name !== label) continue;
+          const key = `${name}|${side}`;
+          if (!shots.has(key)) shots.set(key, []);
+          shots.get(key)!.push(`${ms}`);
+        }
+      }
+    };
+    tally(() => {}, '');
+    const dropBank = (id: string) => (w: World) => {
+      for (const t of w.bankTargets(id)) {
+        t.down = true;
+        t.segments.forEach((k) => (w.segments[k].enabled = false));
+      }
+    };
+    tally(dropBank('relays'), 'Mother Transmitter');
+    tally(dropBank('zombies'), 'Cell Lock');
+    const required = ['left orbit', 'Asylum ramp', 'zombie targets', 'Supply Crate', 'Transmitter ramp', 'relay targets', 'right orbit', 'Mother Transmitter', 'Cell Lock'];
+    const missing: string[] = [];
+    for (const shot of required) {
+      const l = shots.get(`${shot}|left`)?.length ?? 0;
+      const r = shots.get(`${shot}|right`)?.length ?? 0;
+      if (l + r === 0) missing.push(shot);
+      console.log(`        ${shot.padEnd(20)} left flipper ${String(l).padStart(2)} timings · right flipper ${String(r).padStart(2)} timings`);
+    }
+    check('every major shot is makeable', missing.length === 0, missing.length ? `missing: ${missing.join(', ')}` : `${required.length}/${required.length} shots`);
+  }
+
+  // E10. No stuck balls: five minutes of random 3-ball play with the machine's ball search active (as on a real
+  //      machine). No ball may stay stranded for 6 s; ball searches should be rare.
+  {
+    const rand = rng(2026);
+    const w = new World(TABLE);
+    const stuck: string[] = [];
+    const resets: string[] = [];
+    w.onEvent = (e) => {
+      if (e.type === 'bankDown') resets.push(e.id);
+    };
+    const searchSpots: string[] = [];
+    const prevSearch = w.ballSearch.bind(w);
+    w.ballSearch = () => {
+      for (const b of w.balls) if (w.isStranded(b) && searchSpots.length < 6) searchSpots.push(`(${b.x.toFixed(2)}, ${b.y.toFixed(2)})`);
+      prevSearch();
+    };
+    const still = new Map<Ball, number>();
+    for (let round = 0; round < 100; round++) {
+      w.removeInactive();
+      while (w.playBalls.length < 3) {
+        const x = 0.8 + rand() * 3.3;
+        const y = 6 + rand() * 3;
+        if (x > 3.3 && x < 3.95 && y < 6.6) continue; // inside the sealed captive channel
+        w.addBall(x, y, (rand() - 0.5) * 20, (rand() - 0.5) * 20);
+      }
+      run(w, 3, (t) => {
+        w.leftFlipper.pressed = Math.sin(t * 7 + round * 1.3) > 0.2;
+        w.rightFlipper.pressed = Math.cos(t * 6 + round * 0.7) > 0.2;
+        while (resets.length) w.resetBank(resets.pop()!);
+        for (const b of w.playBalls) {
+          if (!w.isStranded(b)) {
+            still.delete(b);
+            continue;
+          }
+          const s0 = (still.get(b) ?? 0) + DT;
+          still.set(b, s0);
+          if (s0 > 6 && stuck.length < 5) {
+            stuck.push(`(${b.x.toFixed(2)}, ${b.y.toFixed(2)})`);
+            b.active = false;
+          }
+        }
+      });
+    }
+    check('no stuck balls in 5 min of 3-ball play', stuck.length === 0, (stuck.length ? `stuck at ${stuck.join(' ')}; ` : '') + `ball search fired ${w.ballSearches}x${searchSpots.length ? ' at ' + searchSpots.join(' ') : ''}`);
+  }
 }
 
 for (const profile of ['sim', 'arcade'] as ProfileName[]) {

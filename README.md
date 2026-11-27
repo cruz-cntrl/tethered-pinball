@@ -33,8 +33,8 @@ Switch in game with **`F`** or a **tap on the DMD** (the choice is kept in the U
 ## Tests
 
 ```bash
-npm run test:physics   # headless physics checks under both profiles (tunnelling, rolling, spin, flipper inertia, cradle, passes...)
-npm run test:shots     # browser smoke test + screenshots in shots/ (needs `npm run preview` running)
+npm run test:physics   # 38 checks x 2 profiles: tunnelling, rolling/spin, flippers, every element, shot map, stuck-ball hunt
+npm run test:shots     # browser smoke test (plunge, flippers, touch, profiles, ramp + targets) + screenshots in shots/
 ```
 
 `test:physics` runs in CI before every deploy, so a physics regression cannot reach the live site.

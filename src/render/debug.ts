@@ -23,6 +23,26 @@ export class DebugOverlay {
     statics.renderOrder = 10;
     field.add(statics);
 
+    // Sensors (yellow): rollovers, saucer/scoop capture zones, kickback, spinner, ramp mouths; ramp tracks (cyan).
+    const sens: number[] = [];
+    for (const r of world.table.rollovers) circle(sens, r.x, r.y, r.r, z);
+    for (const h of world.table.holes) circle(sens, h.x, h.y, 0.11, z);
+    for (const k of world.table.kickbacks) circle(sens, k.x, k.y, k.r, z);
+    for (const sp of world.table.spinners) sens.push(sp.a[0], sp.a[1], z, sp.b[0], sp.b[1], z);
+    for (const r of world.ramps) sens.push(r.mouthAx, r.mouthAy, z, r.mouthBx, r.mouthBy, z);
+    const sgeo = new THREE.BufferGeometry();
+    sgeo.setAttribute('position', new THREE.Float32BufferAttribute(sens, 3));
+    const sensors = new THREE.LineSegments(sgeo, new THREE.LineBasicMaterial({ color: 0xffe040, depthTest: false, transparent: true }));
+    sensors.renderOrder = 10;
+    field.add(sensors);
+    for (const r of world.ramps) {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i < r.x.length; i++) pts.push(new THREE.Vector3(r.x[i], r.y[i], r.z[i] + 0.02));
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x40e0ff, depthTest: false, transparent: true }));
+      line.renderOrder = 10;
+      field.add(line);
+    }
+
     const fgeo = new THREE.BufferGeometry();
     fgeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(world.flippers.length * FLIPPER_PTS * 6 * 3), 3));
     this.flipperLines = new THREE.LineSegments(fgeo, new THREE.LineBasicMaterial({ color: 0x40ff80, depthTest: false, transparent: true }));
@@ -58,11 +78,11 @@ export class DebugOverlay {
       this.frames = 0;
       this.fpsTime = 0;
     }
-    const b = world.balls.find((x) => x.active);
+    const b = world.playBalls[0];
     const info = renderer.info.render;
     this.readout.textContent =
       `${this.fps.toFixed(0)} fps · ${info.calls} draws · ${(info.triangles / 1000).toFixed(0)}k tris\n` +
-      `sub-steps ${world.lastSubsteps} · balls ${world.balls.filter((x) => x.active).length}\n` +
+      `sub-steps ${world.lastSubsteps} · balls ${world.playBalls.length} · searches ${world.ballSearches}\n` +
       (b
         ? `ball (${b.x.toFixed(2)}, ${b.y.toFixed(2)})  ${(b.speed / 10).toFixed(2)} m/s\n` +
           `${b.slip > 0.05 ? 'SKIDDING' : 'rolling'} · english ${((b.wz * 60) / (2 * Math.PI)).toFixed(0)} rpm`
