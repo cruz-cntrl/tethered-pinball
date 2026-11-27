@@ -64,9 +64,10 @@ export const FLIPPER = {
   /** Left-flipper angles (the right flipper is mirrored). 0 = pointing toward the centre. */
   restDeg: -30,
   upDeg: 28,
-  /** Coil drive: rad/s^2 and the speed it tops out at (back-EMF). ~30 ms for the full stroke. */
-  upAccel: 5000,
-  upMaxOmega: 48,
+  /** Coil drive: rad/s^2 and the speed it tops out at (back-EMF). ~35 ms for the full stroke.
+   *  Reduced 15% from launch tuning after playtesting (owner: shots felt too powerful). */
+  upAccel: 4250,
+  upMaxOmega: 40.8,
   /** At the top of the stroke the end-of-stroke (EOS) switch cuts to the weak hold coil, so a hard shot can knock
    *  a raised flipper down. If it is pushed more than eosReengageDeg below the stop, full power returns. */
   holdAccel: 700,
@@ -160,7 +161,7 @@ const PROFILES: Record<ProfileName, Profile> = {
       target: { e: 0.35, falloff: 0.02, mu: 0.2 },
     },
     elements: { bumperKick: 22, slingKick: 18, slingMin: 1.2, holeCaptureSpeed: 24, rampDrag: 1.2 },
-    flipper: { upAccel: 5000, upMaxOmega: 48, holdAccel: 700, inertia: 2.0, restBounce: 0.2, rubber: { e: 0.8, falloff: 0.04, mu: 0.35 } },
+    flipper: { upAccel: 4250, upMaxOmega: 40.8, holdAccel: 700, inertia: 2.0, restBounce: 0.2, rubber: { e: 0.8, falloff: 0.04, mu: 0.35 } },
     plunger: { maxSpeed: 40 },
   },
   arcade: {
@@ -174,7 +175,7 @@ const PROFILES: Record<ProfileName, Profile> = {
       target: { e: 0.3, falloff: 0, mu: 0.1 },
     },
     elements: { bumperKick: 26, slingKick: 18, slingMin: 2.0, holeCaptureSpeed: 28, rampDrag: 0.8 },
-    flipper: { upAccel: 4000, upMaxOmega: 42, holdAccel: 2500, inertia: 6.0, restBounce: 0, rubber: { e: 0.55, falloff: 0, mu: 0.12 } },
+    flipper: { upAccel: 3400, upMaxOmega: 35.7, holdAccel: 2500, inertia: 6.0, restBounce: 0, rubber: { e: 0.55, falloff: 0, mu: 0.12 } },
     plunger: { maxSpeed: 36 },
   },
 };

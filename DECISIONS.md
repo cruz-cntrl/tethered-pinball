@@ -68,3 +68,7 @@ Choices made where the brief was open, with the reasoning.
     kickback shot up the outlane is turned right, over the post, back into play.
 25. **Phase 2 house rules** live in `main.ts` until the Phase 4 rules engine: banks reset 1.5 s after clearing, the
     kickback re-arms each ball, and the DMD names each element as it is hit.
+26. **Flipper drive cut 15% after the first playtest** (owner: shots felt too powerful). The coil's top speed and
+    acceleration are both 15% lower in both profiles (Simulation 48 → 40.8 rad/s, 5000 → 4250 rad/s²; Arcade
+    42 → 35.7, 4000 → 3400). Measured shot speed off the flipper: Simulation 3.85 → 3.23 m/s average (−16%),
+    Arcade 3.38 → 2.88 m/s (−15%). All nine shots stay makeable; the hold coil and return spring are unchanged.
