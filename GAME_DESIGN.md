@@ -1,0 +1,124 @@
+# TETHERED PINBALL — design spec
+
+**Pitch:** A spin-off pinball table set in the TETHERED universe. 1944: Project TETHER's neural-control
+broadcast has corrupted, and the Tethered are rising. You are the last Halcyon technician at Ravenmoor,
+working a requisitioned Signal Corps pinball machine. Every ball is a recovered control chip. Cut the signal.
+
+Platform: **iPhone Safari portrait** + desktop browsers. Hosted on **GitHub Pages**.
+Stack: **Vite + TypeScript + three.js**. Everything (geometry, textures, DMD art, sound) is **procedural**.
+No downloaded art or audio files.
+
+## Interview decisions (locked)
+
+| Area | Decision |
+|---|---|
+| Theme | TETHERED spin-off: dark-industrial 1944 horror, Halcyon propaganda, glowing chips |
+| Visuals | Polished 3D (three.js): tilted table camera, bloom, metal and glass materials |
+| Platform | iPhone portrait + desktop |
+| Playfield | Bumpers, slingshots, ramps, orbits, drop targets, spinners, captive ball, kickout saucer |
+| Modes | Story missions → wizard mode, multiball, ball save + extra balls, combos + multipliers |
+| Display | Animated orange dot-matrix display (DMD) above the table |
+| Physics | Realistic-arcade: weighty, real momentum, forgiving tuning, nudge + tilt |
+| Audio | **SFX only**, procedural, mixed for phone speakers. No music |
+| Replay | Local top-10 high scores with initials, attract mode + first-play tutorial |
+| Hosting | GitHub Pages via GitHub Actions |
+
+## Table: "Ravenmoor Signal"
+
+```
+ ┌───────────────────────────────────────┐
+ │  C   H   I   P   ← top rollover lanes  │  (skill shot + bonus multiplier)
+ │      ◉ TESLA ◉     ┌─────────────┐      │
+ │  ╭──     ◉        │ MOTHER      │   ──╮ │  ← left / right orbits
+ │  │ spinner        │ TRANSMITTER │ ◼ ◼ │ │     (captive ball, 3-bank)
+ │  │    ╱ASYLUM╲    └─────────────┘     │ │
+ │  │   ╱  RAMP  ╲  [SUPPLY CRATE ◎]  ╱TX╲│ │  ← saucer starts missions
+ │  │  ▮▮▮▮▮ drop targets (Tethered)  RAMP│ │
+ │  │      [CELL LOCK]                    │P│  ← plunger lane
+ │   ╲ ◣ sling            sling ◢ ╱      │L│
+ │  out│in  ╲ flipper  flipper ╱  in│out │ │
+ └───────────────────────────────────────┘
+```
+
+| Element | TETHERED flavour | Function |
+|---|---|---|
+| 3 pop bumpers | Tesla coils, arcing on hit | Points, electrical zap, raise "Signal" level |
+| 2 slingshots | Riveted steel kickers | Classic sling kick above flippers |
+| Top lanes C-H-I-P | Chip socket rollovers | Skill shot on plunge; complete set = bonus multiplier +1 (lane change with flippers) |
+| Left orbit + spinner | Ventilation duct | Spinner points; feeds Tesla bumpers; combo shot |
+| Right orbit | Corridor loop | Combo shot; Hound Round target |
+| Asylum Ramp (left, wire) | Ward stairwell | Jackpot shot in multiball; feeds right inlane |
+| Transmitter Ramp (right, wire) | Antenna catwalk | Power Restoration shot; feeds left inlane |
+| 5-bank drop targets | Tethered zombie silhouettes | Clear the bank to light lock, used by Hold the Barricade |
+| 3-bank drop targets | Chip relays (beside captive ball) | Opens the captive-ball shot |
+| Captive ball | The Mother Transmitter | 3 hits light the Super Jackpot / wizard progress |
+| Kickout saucer | Supply Crate | Starts a lit mission, otherwise a Mystery award |
+| Cell Lock (scoop) | Asylum cell | 3 locks start **Chip Storm** multiball |
+| Inlanes / outlanes H-A-L | Halcyon rollovers | Complete set lights the left-outlane **kickback** |
+| Upper mini flipper (optional) | Rusted lever | Feeds the Transmitter Ramp |
+
+## Rules
+
+- **Skill shot:** plunge into the lit C-H-I-P lane for 250k (super skill: hold the flipper, then hit the right orbit).
+- **Missions** (lit by spelling SIGNAL with ramps and orbits, then started at the Supply Crate):
+  1. *Hold the Barricade:* clear the drop targets twice in 30 s.
+  2. *Hound Round:* red table lighting; hit orbits and spinner, every hit adds a hound kill.
+  3. *Power Restoration:* hit both ramps 3× to restore power (the table lights up section by section).
+  4. *Dead Air:* hit captive ball → saucer → captive ball, dialling the frequency on the DMD.
+  5. *Rewirer:* hit 4 different shots in a combo chain within 20 s.
+- **Wizard mode, The Warden:** after all 5 missions. 2-ball fight; the Warden's health bar shows on the DMD; every
+  major shot deals damage. Defeating him awards the "Signal Cut" ending and a huge bonus.
+- **Chip Storm multiball:** 3 locks → 3 balls. Ramps = Jackpot (escalating), captive ball = Super Jackpot.
+- **Ball save:** 10 s after plunge (Normal). Multiball adds its own save. Kickback lit by H-A-L.
+- **Extra balls:** at the 2nd mission complete and the first Chip Storm Super Jackpot. One at a time, max 1 banked.
+- **Combos:** consecutive major shots within 3 s. Playfield multiplier 2×–5× (lit by combos, 30 s timer).
+- **End-of-ball bonus:** counted on the DMD (targets, bumpers, missions) × the bonus multiplier.
+- **Nudge / tilt:** 2 warnings, then tilt (ball lost, no bonus).
+
+## Controls
+
+| Action | iPhone (portrait) | Desktop |
+|---|---|---|
+| Left flipper | Tap / hold left half of screen | `Z`, `Left Shift`, `←` |
+| Right flipper | Tap / hold right half | `M`, `Right Shift`, `→` |
+| Plunger | Drag down on the plunger, release (or tap for auto-launch) | Hold `Space` / `↓`, release |
+| Nudge | Two-finger swipe up | `X` (left), `.` (right), `↑` |
+| Pause | Pause button (top corner, away from flipper zones) | `Esc` / `P` |
+
+Touch targets ≥ 64 px. Flipper zones cover the bottom 60 % of each half. Respect the safe-area insets.
+
+## Presentation
+
+- **Camera:** fixed, tilted (~22° playfield incline, ~55° camera pitch), framed so the full table fits portrait,
+  with a subtle shake on bumper hits and tilt.
+- **DMD:** 128×32 virtual dots rendered to a canvas, amber on black, at the top of the screen in portrait.
+  Shows score, ball, mission text, animations (zombie walk cycle, Tesla arcs, Warden).
+- **Lighting:** inserts under the playfield glow when lit; general illumination flickers during Hound Round;
+  red shift for wizard mode. Bloom on chips, inserts and Tesla arcs.
+- **Style:** worn wood cabinet, riveted steel rails, glass reflection, 1944 Halcyon propaganda art on the playfield.
+- **Fonts:** Black Ops One + Special Elite (bundled, same as TETHERED).
+
+## Audio (SFX only)
+
+Rendered at load with OfflineAudioContext, layered and filtered, with no 8-bit timbres. Mixed for phone speakers
+(300 Hz–2.5 kHz body), the same technique as TETHERED: flipper solenoid clack, ball roll (speed-modulated loop),
+bumper zap, sling thwack, drop-target thud + reset, spinner whirr, ramp rattle, saucer kick, lock clunk,
+multiball alarm, jackpot chord stinger, tilt buzzer, knocker (extra ball/replay), drain thunk, zombie moan accents.
+
+## Physics (technical decision)
+
+Custom 2D physics on the playfield plane, fixed **240 Hz** with sub-stepping and swept-circle collision against
+line segments and arcs, so the ball never tunnels at high speed. Gravity = g·sin(incline). Ramps and habitrails are
+elevated 3D paths with entry/exit gates (the ball follows the path's height). Flippers are rotating capsules with
+angular velocity transfer, live catch and tap passes. All tuning numbers live in `src/config/`.
+
+## Progression and menus
+
+- Attract mode: DMD cycles title, high scores and "PRESS START", and the table runs a light show.
+- First-play tutorial overlay: flippers, plunger, nudge (dismissable, remembered).
+- Game over: 3-letter initials entry (flipper buttons cycle letters, plunger confirms), top-10 table in localStorage.
+- Pause menu: resume, restart, sound volume, flipper-zone left-handed swap, how to play.
+
+## Performance budgets (iPhone 16)
+
+60 fps, ≤ 80 draw calls, ≤ 250k tris, no per-frame allocations, quality tiers with auto-drop (bloom off on Low).
