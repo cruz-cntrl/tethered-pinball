@@ -6,15 +6,16 @@ Status key: ☐ to do · ◐ in progress · ☑ done. ⛓ = dependency, ⚠ = bl
 - ☑ Interview: theme, style, elements, modes, platform, audio, hosting
 - ☑ Design spec (`GAME_DESIGN.md`) and plan (`PLAN.md`)
 - ☑ Vite + TypeScript + three.js scaffold, GitHub Pages workflow
-- ☐ ⚠ **Owner:** create the empty repo `cruz-cntrl/tethered-pinball` on GitHub
-- ☐ ⛓ (after the repo exists) Push `main` and enable Pages (Settings → Pages → Source: **GitHub Actions**)
+- ☑ Repo `cruz-cntrl/tethered-pinball` created, `main` pushed, Pages enabled (Source: GitHub Actions)
 
-## Phase 1: Physics core ⛓ Phase 0
-- ☐ Fixed 240 Hz loop, swept circle vs segment/arc collision, restitution and friction per material
-- ☐ Flippers (capsule, angular velocity transfer, hold/catch), plunger with variable strength
-- ☐ Table geometry as data (`src/config/table.ts`): walls, lanes, outlanes, drain
-- ☐ Debug overlay (`?debug=1`): collision lines, ball velocity, FPS
-- **Exit check:** the ball never tunnels at max speed; live catch, post pass and tap pass all work
+## Phase 1: Physics core ⛓ Phase 0 · ☑ complete
+- ☑ Fixed 240 Hz loop with speed-adaptive sub-stepping, circle vs segment/post collision, restitution and friction per material
+- ☑ Flippers (tapered capsule, angular velocity transfer, hold/catch), plunger with variable strength + tap auto-launch
+- ☑ Table geometry as data (`src/config/table.ts`): walls, arch, shooter lane + one-way gate, inlanes, outlanes, slings, drain
+- ☑ Debug overlay (`?debug=1`): collision lines, flipper capsules, ball position/speed, sub-steps, FPS, draw calls
+- ☑ Keyboard + touch input (flipper halves, plunger drag/tap zone, two-finger nudge), pause, nudge
+- ☑ Physics test suite (`npm run test:physics`, gates every deploy) and browser smoke test (`npm run test:shots`)
+- ☑ **Exit check:** no tunnelling in 2,500 max-speed shots; live catch, post pass and tap pass all work
 
 ## Phase 2: Playfield elements ⛓ Phase 1
 - ☐ Pop bumpers, slingshots, rollovers, spinner

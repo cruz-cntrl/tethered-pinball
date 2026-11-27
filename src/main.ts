@@ -1,90 +1,133 @@
 import * as THREE from 'three';
 import './styles.css';
+import { PHYSICS } from './config/physics.ts';
+import { TABLE } from './config/table.ts';
+import { World } from './physics/world.ts';
+import { TableView } from './render/tableView.ts';
+import { fitCamera } from './render/camera.ts';
+import { DebugOverlay } from './render/debug.ts';
+import { Input } from './input/input.ts';
+import { Dmd } from './ui/dmd.ts';
 
-// Phase 0 placeholder: a framed, tilted table and DMD so the deploy pipeline has something real to show.
+const params = new URLSearchParams(location.search);
+const DEBUG = params.get('debug') === '1';
+const DT = 1 / PHYSICS.hz;
+const MAX_STEPS_PER_FRAME = 24;
+const SERVE_DELAY = 0.9;
+
 const app = document.getElementById('app')!;
+const dmd = new Dmd(app);
 
-const dmd = document.createElement('canvas');
-dmd.className = 'dmd';
-dmd.width = 128 * 4;
-dmd.height = 32 * 4;
-app.appendChild(dmd);
-drawDmd(dmd, 'TETHERED PINBALL', 'TABLE UNDER CONSTRUCTION');
-
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
 app.appendChild(renderer.domElement);
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x07080a);
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+const world = new World(TABLE);
+const view = new TableView(renderer, TABLE, world);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+const debug = DEBUG ? new DebugOverlay(view.field, world) : null;
 
-const table = new THREE.Group();
-table.rotation.x = THREE.MathUtils.degToRad(6.5); // real playfield slope; camera supplies the view angle
-scene.add(table);
+const plungerHint = document.createElement('div');
+plungerHint.className = 'plunger-hint';
+plungerHint.innerHTML = '<span>PULL</span><b>▼</b>';
+app.appendChild(plungerHint);
 
-const playfield = new THREE.Mesh(
-  new THREE.BoxGeometry(5, 10, 0.2),
-  new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: 0.55 }),
-);
-table.add(playfield);
+const pauseOverlay = document.createElement('div');
+pauseOverlay.className = 'pause';
+pauseOverlay.textContent = 'PAUSED';
+app.appendChild(pauseOverlay);
 
-const railMat = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.9, roughness: 0.35 });
-for (const [w, h, x, y] of [
-  [0.2, 10.4, -2.6, 0], [0.2, 10.4, 2.6, 0], [5.4, 0.2, 0, 5.1],
-] as const) {
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.5), railMat);
-  rail.position.set(x, y, 0.25);
-  table.add(rail);
+let paused = false;
+let serveTimer = 0;
+let drains = 0;
+
+world.serveBall();
+world.onHit = (tag) => {
+  if (tag === 'drain' || tag === 'lost') drains++;
+};
+
+function ballOnPlunger(): boolean {
+  return world.balls.some((b) => b.active && world.isInShooterLane(b) && b.y < TABLE.plunger.restY + 0.6);
 }
 
-const chip = new THREE.Mesh(
-  new THREE.SphereGeometry(0.17, 32, 16),
-  new THREE.MeshStandardMaterial({ color: 0xc8d0d8, metalness: 1, roughness: 0.15, emissive: 0x00ffc8, emissiveIntensity: 0.25 }),
-);
-chip.position.z = 0.27;
-table.add(chip);
+function setPaused(p: boolean): void {
+  paused = p;
+  pauseOverlay.classList.toggle('show', p);
+}
 
-scene.add(new THREE.HemisphereLight(0x9fb4c8, 0x140c08, 0.8));
-const key = new THREE.PointLight(0x7fffe0, 30, 20);
-key.position.set(0, 2, 6);
-scene.add(key);
+const input = new Input(renderer.domElement, {
+  isPlungerArmed: ballOnPlunger,
+  onPlungerDrag: (pull) => {
+    world.plunger.pullTarget = pull;
+  },
+  onPlungerRelease: () => world.plunger.release(),
+  onPlungerTap: () => world.plunger.autoLaunch(),
+  onNudge: (dir) => {
+    if (!paused && world.nudge(dir)) view.kick(0.8);
+  },
+  onPause: () => setPaused(!paused),
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) setPaused(true);
+});
+pauseOverlay.addEventListener('pointerdown', () => setPaused(false));
 
 function resize(): void {
-  const w = innerWidth, h = innerHeight;
+  const w = innerWidth;
+  const h = innerHeight;
   renderer.setSize(w, h);
-  camera.aspect = w / h;
-  // Fit the whole table (5 x 10 units) in portrait and landscape.
-  const fit = Math.max(1, 0.62 / camera.aspect);
-  camera.position.set(0, -6.5 * fit, 11.5 * fit);
-  camera.lookAt(0, 0.4, 0);
-  camera.updateProjectionMatrix();
+  const portrait = h > w;
+  const dmdBottom = dmd.canvas.getBoundingClientRect().bottom;
+  fitCamera(camera, view.framePoints, portrait ? 22 : 34, w, h, { top: dmdBottom + 6, bottom: 6, side: 6 });
 }
 addEventListener('resize', resize);
 resize();
+// The DMD's size settles after layout; refit once more.
+requestAnimationFrame(resize);
 
-renderer.setAnimationLoop((t) => {
-  const s = t / 1000;
-  chip.position.set(Math.sin(s * 0.9) * 1.6, Math.sin(s * 1.7) * 3.5, 0.27);
-  renderer.render(scene, camera);
+let last = performance.now();
+let acc = 0;
+renderer.setAnimationLoop((now) => {
+  const frameDt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+
+  if (!paused) {
+    world.leftFlipper.pressed = input.left;
+    world.rightFlipper.pressed = input.right;
+    world.plunger.pulling = input.plungerKey;
+
+    acc += frameDt;
+    let steps = 0;
+    while (acc >= DT && steps < MAX_STEPS_PER_FRAME) {
+      world.step(DT);
+      acc -= DT;
+      steps++;
+    }
+    if (steps === MAX_STEPS_PER_FRAME) acc = 0; // device too slow: drop time rather than spiral
+
+    world.removeInactive();
+    if (world.balls.length === 0) {
+      serveTimer += frameDt;
+      if (serveTimer >= SERVE_DELAY) {
+        serveTimer = 0;
+        world.serveBall();
+      }
+    }
+  }
+
+  const armed = ballOnPlunger();
+  plungerHint.classList.toggle('show', armed && !paused);
+  if (world.balls.length === 0) dmd.show('BALL DRAINED', `DRAINS ${drains}`);
+  else if (armed) dmd.show('TETHERED PINBALL', 'PULL THE PLUNGER');
+  else dmd.show('TETHERED PINBALL', 'PHYSICS TEST TABLE');
+
+  view.sync(world, frameDt);
+  renderer.render(view.scene, camera);
+  debug?.update(world, frameDt, renderer);
 });
 
-function drawDmd(c: HTMLCanvasElement, line1: string, line2: string): void {
-  const off = document.createElement('canvas');
-  off.width = 128; off.height = 32;
-  const o = off.getContext('2d')!;
-  o.fillStyle = '#000'; o.fillRect(0, 0, 128, 32);
-  o.fillStyle = '#fff'; o.textAlign = 'center'; o.textBaseline = 'middle';
-  o.font = 'bold 11px monospace'; o.fillText(line1, 64, 10);
-  o.font = '7px monospace'; o.fillText(line2, 64, 24);
-  const px = o.getImageData(0, 0, 128, 32).data;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#0a0503'; g.fillRect(0, 0, c.width, c.height);
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 128; x++) {
-    const on = px[(y * 128 + x) * 4] > 90;
-    g.fillStyle = on ? '#ff8a1f' : '#2a1206';
-    g.beginPath(); g.arc(x * 4 + 2, y * 4 + 2, 1.5, 0, Math.PI * 2); g.fill();
-  }
-}
+// Expose for automated tests (Playwright).
+(window as unknown as { __pinball: unknown }).__pinball = { world, input, view, renderer };

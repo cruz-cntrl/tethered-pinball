@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host --port 4173"
+    "preview": "vite preview --host --port 4173",
+    "test:physics": "node scripts/physics-test.ts",
+    "test:shots": "node scripts/shots.mjs",
+    "test": "npm run test:physics"
   },
   "dependencies": {
     "@fontsource/black-ops-one": "^5.3.0",

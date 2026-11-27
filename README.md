@@ -16,6 +16,22 @@ npm run build     # type-check + production build into dist/
 npm run preview   # serve dist/ on http://localhost:4173
 ```
 
+URL flags: `?debug=1` draws the collision geometry over the table and shows FPS, draw calls, sub-steps and ball speed.
+
+## Tests
+
+```bash
+npm run test:physics   # headless physics checks (tunnelling, plunger, cradle, flip shots, passes, multiball)
+npm run test:shots     # browser smoke test + screenshots in shots/ (needs `npm run preview` running)
+```
+
+`test:physics` runs in CI before every deploy, so a physics regression cannot reach the live site.
+
+## Tuning
+
+All physics numbers live in `src/config/physics.ts` and the table layout in `src/config/table.ts`.
+Run `npm run test:physics` after any change: it reports launch speeds, flip-shot timing windows and pass timings.
+
 ## Deploy (GitHub Pages)
 
 Every push to `main` builds and deploys through `.github/workflows/deploy.yml`.
@@ -27,5 +43,6 @@ The site is then served at `https://cruz-cntrl.github.io/tethered-pinball/`.
 | Action | iPhone | Desktop |
 |---|---|---|
 | Flippers | Tap left / right half | `Z` / `M` (or Shift, ← →) |
-| Plunger | Drag down and release | Hold and release `Space` |
+| Plunger | Drag down on the right edge and release (tap = auto-launch) | Hold and release `Space` |
 | Nudge | Two-finger swipe up | `X` / `.` / `↑` |
+| Pause | — (auto-pauses when hidden) | `Esc` / `P` |
