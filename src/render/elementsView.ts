@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PHYSICS } from '../config/physics.ts';
+import { lerp } from '../game/stepper.ts';
 import type { TableDef } from '../config/table.ts';
 import type { PinEvent, World } from '../physics/world.ts';
 import type { Disc, DropTarget, Magnet, RampTrack } from '../physics/elements.ts';
@@ -73,7 +74,7 @@ export class ElementsView {
     }
   }
 
-  sync(world: World, dt: number): void {
+  sync(world: World, dt: number, alpha = 1): void {
     for (const f of this.flashes.values()) {
       if (f.level <= 0) continue;
       f.level = Math.max(0, f.level - dt * 3.5);
@@ -84,13 +85,13 @@ export class ElementsView {
       const goal = t.down ? -TARGET_HEIGHT - 0.02 : TARGET_HEIGHT / 2;
       mesh.position.z += (goal - mesh.position.z) * Math.min(1, dt * (t.down ? 30 : 18));
     }
-    for (const d of this.discMeshes) d.mesh.rotation.z = d.disc.angle;
+    for (const d of this.discMeshes) d.mesh.rotation.z = lerp(d.disc.prevAngle, d.disc.angle, alpha);
     for (const m of this.magnetMats) {
       m.mat.emissiveIntensity += ((m.magnet.active ? 2.2 + Math.sin(performance.now() / 60) * 0.6 : 0.15) - m.mat.emissiveIntensity) * Math.min(1, dt * 10);
     }
     for (const s of this.spinners) {
       const sp = world.spinners.find((x) => x.id === s.id);
-      if (sp) s.mesh.rotation.x = sp.angle;
+      if (sp) s.mesh.rotation.x = lerp(sp.prevAngle, sp.angle, alpha);
     }
     for (const k of this.kickers) {
       const kb = world.kickbacks.find((x) => x.def.id === k.id);

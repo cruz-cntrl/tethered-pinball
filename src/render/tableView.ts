@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PHYSICS } from '../config/physics.ts';
+import { lerp } from '../game/stepper.ts';
 import type { Point, TableDef, WallDef } from '../config/table.ts';
 import type { PinEvent, World } from '../physics/world.ts';
 import { ElementsView } from './elementsView.ts';
@@ -98,7 +99,11 @@ export class TableView {
     this.shake = Math.min(1, this.shake + amount);
   }
 
-  sync(world: World, dt: number): void {
+  /**
+   * Draw the world `alpha` (0..1) of the way from the previous physics step to the current one, so motion is
+   * smooth however many steps landed in this frame.
+   */
+  sync(world: World, dt: number, alpha = 1): void {
     for (let i = 0; i < MAX_BALLS; i++) {
       const b = world.balls[i];
       const mesh = this.balls[i];
@@ -108,7 +113,10 @@ export class TableView {
       shadow.visible = on;
       if (!on) continue;
       const sink = b.held ? -0.07 : 0; // settles into a saucer or scoop
-      mesh.position.set(b.x, b.y, PHYSICS.ballRadius + b.z + sink);
+      const x = lerp(b.px, b.x, alpha);
+      const y = lerp(b.py, b.y, alpha);
+      const z = lerp(b.pz, b.z, alpha);
+      mesh.position.set(x, y, PHYSICS.ballRadius + z + sink);
       mesh.material = b.captive ? this.captiveMat : this.chrome;
       // Spin the mesh by the simulated angular velocity (table frame) so roll, skid and english are visible.
       const w = Math.hypot(b.wx, b.wy, b.wz);
@@ -117,19 +125,19 @@ export class TableView {
         spinQ.setFromAxisAngle(spinAxis, w * dt);
         mesh.quaternion.premultiply(spinQ);
       }
-      shadow.position.set(b.x + 0.035, b.y - 0.05, b.z + 0.003);
+      shadow.position.set(x + 0.035, y - 0.05, z + 0.003);
       shadow.visible = !b.held;
     }
-    this.elements.sync(world, dt);
+    this.elements.sync(world, dt, alpha);
     this.clock += dt;
     this.lampBank.update(dt, this.clock);
     this.applyMood();
     world.flippers.forEach((f, i) => {
       const m = this.flippers[i];
       m.position.set(f.px, f.py, 0);
-      m.rotation.z = f.angle;
+      m.rotation.z = lerp(f.prevAngle, f.angle, alpha);
     });
-    this.plunger.position.y = world.plunger.tipY;
+    this.plunger.position.y = lerp(world.plunger.prevTipY, world.plunger.tipY, alpha);
 
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt * 4);

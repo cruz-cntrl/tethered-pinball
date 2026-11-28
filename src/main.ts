@@ -8,6 +8,7 @@ import { DebugOverlay } from './render/debug.ts';
 import { Input } from './input/input.ts';
 import { Dmd } from './ui/dmd.ts';
 import { Game } from './game/game.ts';
+import { FixedStepper } from './game/stepper.ts';
 import { MACHINES, machineById, type Machine } from './tables/index.ts';
 import { loadProgress } from './game/progress.ts';
 import { PauseMenu, showMachineSelect } from './ui/menus.ts';
@@ -149,7 +150,8 @@ function boot(machine: Machine): void {
   requestAnimationFrame(resize);
 
   let last = performance.now();
-  let acc = 0;
+  const stepper = new FixedStepper(DT, MAX_STEPS_PER_FRAME);
+  let alpha = 1;
   renderer.setAnimationLoop((now) => {
     const frameDt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -164,14 +166,7 @@ function boot(machine: Machine): void {
       for (const f of world.flippersOn('right')) f.pressed = right;
       world.plunger.pulling = input.plungerKey && game.state === 'play';
 
-      acc += frameDt;
-      let steps = 0;
-      while (acc >= DT && steps < MAX_STEPS_PER_FRAME) {
-        world.step(DT);
-        acc -= DT;
-        steps++;
-      }
-      if (steps === MAX_STEPS_PER_FRAME) acc = 0; // device too slow: drop time rather than spiral
+      alpha = stepper.advance(frameDt, () => world.step(DT));
 
       world.removeInactive();
       game.update(frameDt);
@@ -183,7 +178,7 @@ function boot(machine: Machine): void {
     view.setLamps(game.lamps);
     view.setMood(game.mood);
 
-    view.sync(world, frameDt);
+    view.sync(world, frameDt, alpha);
     renderer.render(view.scene, camera);
     debug?.update(world, frameDt, renderer);
   });

@@ -68,10 +68,22 @@ export class Ball {
   readonly inside = new Set<string>();
   /** Seconds this ball has been sitting still somewhere it should not (ball search). */
   stillTime = 0;
+  /** Position at the start of the current step (render interpolation). */
+  px: number;
+  py: number;
+  pz = 0;
   constructor(id: number, x: number, y: number) {
     this.id = id;
     this.x = x;
     this.y = y;
+    this.px = x;
+    this.py = y;
+  }
+  /** After a teleport (subway): draw it at the new spot instead of sliding it across the table. */
+  snap(): void {
+    this.px = this.x;
+    this.py = this.y;
+    this.pz = this.z;
   }
   get speed(): number {
     return this.ramp ? Math.abs(this.vs) : Math.hypot(this.vx, this.vy);
@@ -286,6 +298,16 @@ export class World {
 
   /** Advance one fixed step (normally 1 / PHYSICS.hz). */
   step(dt: number): void {
+    // Remember where everything was, so the renderer can draw between steps.
+    for (const b of this.balls) {
+      b.px = b.x;
+      b.py = b.y;
+      b.pz = b.z;
+    }
+    for (const f of this.flippers) f.prevAngle = f.angle;
+    this.plunger.prevTipY = this.plunger.tipY;
+    for (const s of this.spinners) s.prevAngle = s.angle;
+    for (const d of this.discs) d.prevAngle = d.angle;
     this.time += dt;
     this.nudgeCooldown = Math.max(0, this.nudgeCooldown - dt);
     this.updateHoles(dt);
@@ -889,6 +911,7 @@ export class World {
         // Through the subway: out at the far end.
         b.x = sub.x;
         b.y = sub.y;
+        b.snap();
       }
       b.vx = Math.cos(a) * speed;
       b.vy = Math.sin(a) * speed;

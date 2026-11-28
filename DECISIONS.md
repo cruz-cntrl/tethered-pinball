@@ -104,3 +104,9 @@ Choices made where the brief was open, with the reasoning.
     It opens on `click`, not `pointerdown`: otherwise the same tap's click landed on the new backdrop and closed it.
 41. **Halcyon's stuck-ball pocket** between the Antenna ramp box and the FUSE bank was sealed with a sloping roof
     (found by the stuck-ball hunt).
+42. **Render interpolation** (after playtest: "the ball looks like it's glitching"). Physics already ran at 240 Hz
+    (plus speed-based sub-steps), so more updates would not have helped: the screen showed the *latest* step, and
+    a 60 Hz phone frame holds 3, 4 or 5 steps depending on timing jitter, so a fast ball jumped back and forth by
+    up to one step (~7 px). Every moving part now keeps its previous step and the view draws it blended to the
+    frame's exact moment ("fix your timestep"). Measured with jittery 60 Hz timing and a dropped frame: worst
+    frame-to-frame error 6.9 px → 0.35 px. Subway teleports snap instead of sliding across the table.

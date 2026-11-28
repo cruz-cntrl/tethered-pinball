@@ -12,6 +12,8 @@ export class Plunger {
   /** 0..1 */
   pull = 0;
   tipY: number;
+  /** Tip position at the start of the current step (render interpolation). */
+  prevTipY: number;
   /** Upward tip speed while releasing, else 0. */
   vy = 0;
   /** Keyboard-style pulling: pull grows with time while true. */
@@ -26,6 +28,7 @@ export class Plunger {
     this.x1 = x1;
     this.restY = restY;
     this.tipY = restY;
+    this.prevTipY = restY;
   }
 
   get isReleasing(): boolean {

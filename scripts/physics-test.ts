@@ -6,6 +6,7 @@ import { TABLE, type TableDef } from '../src/config/table.ts';
 import { HALCYON } from '../src/config/halcyon.ts';
 import { World, segmentsCross, type Ball, type PinEvent } from '../src/physics/world.ts';
 import type { Flipper } from '../src/physics/flipper.ts';
+import { FixedStepper, lerp } from '../src/game/stepper.ts';
 
 const DT = 1 / PHYSICS.hz;
 const R = PHYSICS.ballRadius;
@@ -730,6 +731,41 @@ for (const profile of ['sim', 'arcade'] as ProfileName[]) {
     console.log(`\n=== ${table.name} · ${PROFILE_LABEL[profile]} physics ===`);
     suite();
   }
+}
+
+
+// Smooth rendering: with realistic iPhone frame timing (60 Hz, jitter, a dropped frame) the number of 240 Hz
+// steps per frame varies, so drawing the latest step makes a fast ball jump back and forth. Interpolating
+// between the last two steps keeps every frame's movement in line with the ball's real speed.
+{
+  applyProfile('sim');
+  const PX = 71; // screen pixels per table unit, iPhone portrait
+  const measure = (interpolate: boolean): number => {
+    // An empty table (no flippers either), so nothing but gravity and rolling changes the ball's motion.
+    const w = new World({ ...TABLE, walls: [], posts: [], flippers: [], dropBanks: [], rollovers: [], spinners: [], holes: [], kickbacks: [], ramps: [], captives: [], lamps: [] });
+    const b = w.addBall(2.4, 0.5, 4, 30);
+    const clock = new FixedStepper(DT, 24);
+    const rand = rng(3);
+    let worst = 0;
+    let lastX = b.x;
+    let lastY = b.y;
+    for (let i = 0; i < 20; i++) {
+      const frame = i === 9 ? 1 / 30 : 1 / 60 + (rand() - 0.5) * 0.002;
+      const alpha = clock.advance(frame, () => w.step(DT));
+      const x = interpolate ? lerp(b.px, b.x, alpha) : b.x;
+      const y = interpolate ? lerp(b.py, b.y, alpha) : b.y;
+      const moved = Math.hypot(x - lastX, y - lastY);
+      const expected = b.speed * frame;
+      if (i > 0) worst = Math.max(worst, Math.abs(moved - expected) * PX);
+      lastX = x;
+      lastY = y;
+    }
+    return worst;
+  };
+  const raw = measure(false);
+  const smooth = measure(true);
+  console.log('\n=== Rendering ===');
+  check('interpolated motion is smooth', smooth < 1, `worst frame-to-frame error ${smooth.toFixed(2)} px (was ${raw.toFixed(1)} px without interpolation)`);
 }
 
 console.log(failures === 0 ? '\nAll physics checks passed.' : `\n${failures} physics check(s) failed.`);

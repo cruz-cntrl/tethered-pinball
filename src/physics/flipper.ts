@@ -20,6 +20,8 @@ export class Flipper {
   /** Left-equivalent angle and angular velocity. */
   theta: number;
   omega = 0;
+  /** World angle at the start of the current step (render interpolation). */
+  prevAngle = 0;
   pressed = false;
   /** End-of-stroke switch open: the flipper reached the top and is on the weak hold coil. */
   onHold = false;
@@ -37,6 +39,7 @@ export class Flipper {
     this.py = py;
     this.theta = this.thetaRest;
     this.refresh();
+    this.prevAngle = this.angle;
   }
 
   /** World angle (radians, CCW from +x). */

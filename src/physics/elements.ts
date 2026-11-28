@@ -51,6 +51,7 @@ export class Spinner {
   readonly by: number;
   /** Plate angle (radians) and angular speed. */
   angle = 0;
+  prevAngle = 0;
   omega = 0;
   /** Whole revolutions completed (scoring counts these). */
   revolutions = 0;
@@ -81,6 +82,7 @@ export class Disc {
   readonly def: DiscDef;
   omega: number;
   angle = 0;
+  prevAngle = 0;
   constructor(def: DiscDef) {
     this.def = def;
     this.omega = def.omega;
