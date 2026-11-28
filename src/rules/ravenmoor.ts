@@ -82,6 +82,8 @@ export class RavenmoorRules implements TableRules {
   lockLit = false;
   extraBallFromMissions = false;
   extraBallFromSuper = false;
+  /** Missions completed in this game (the extra ball comes from the second of these). */
+  missionsThisGame = 0;
   // Per-ball / mode state
   lanes = new Set<string>();
   safe = new Set<string>();
@@ -102,9 +104,14 @@ export class RavenmoorRules implements TableRules {
 
   setup(g: Game): void {
     this.signal = 0;
-    this.missionsDone = new Set(this.opts.wardenReady ? MISSIONS.map((m) => m.id) : []);
-    this.missionIndex = this.opts.wardenReady ? MISSIONS.length : 0;
-    this.wardenReady = !!this.opts.wardenReady;
+    // Missions are a campaign: completed ones are logged on the device until the Warden falls.
+    const logged = this.opts.wardenReady ? MISSIONS.map((m) => m.id) : (g.progress.campaign[this.tableId]?.done ?? []);
+    this.missionsDone = new Set(logged.filter((id) => MISSIONS.some((m) => m.id === id)));
+    this.missionIndex = this.nextMission();
+    this.wardenReady = this.missionsDone.size === MISSIONS.length;
+    this.missionsThisGame = 0;
+    if (this.wardenReady) g.message('THE WARDEN AWAITS', 'SHOOT THE SUPPLY CRATE', 3, 3);
+    else if (this.missionsDone.size) g.message('MISSION LOG', `${this.missionsDone.size} OF ${MISSIONS.length} COMPLETE`, 2.5, 3);
     this.locks = 0;
     this.lockLit = false;
     this.extraBallFromMissions = false;
@@ -339,6 +346,18 @@ export class RavenmoorRules implements TableRules {
     }
   }
 
+  /** First mission not yet completed (MISSIONS.length when all are done). */
+  private nextMission(): number {
+    const i = MISSIONS.findIndex((m) => !this.missionsDone.has(m.id));
+    return i < 0 ? MISSIONS.length : i;
+  }
+
+  /** Save completed missions to the device. */
+  private logCampaign(g: Game): void {
+    g.progress.campaign[this.tableId] = { done: [...this.missionsDone] };
+    g.saveProgress();
+  }
+
   private missionGoal(id: string): number {
     return { barricade: 2, hounds: 8, power: 4, deadair: 3, rewirer: 4 }[id] ?? 1;
   }
@@ -350,12 +369,14 @@ export class RavenmoorRules implements TableRules {
     const goal = this.missionGoal(m.def.id);
     if (m.progress >= goal) {
       this.missionsDone.add(m.def.id);
-      this.missionIndex++;
+      this.missionIndex = this.nextMission();
+      this.missionsThisGame++;
+      this.logCampaign(g);
       this.mission = null;
       g.mood = this.storm ? 'storm' : 'normal';
       g.count('missions');
       g.award('MISSION COMPLETE', m.def.reward, 2.6, 6);
-      if (this.missionsDone.size === 2 && !this.extraBallFromMissions) {
+      if (this.missionsThisGame === 2 && !this.extraBallFromMissions) {
         this.extraBallFromMissions = true;
         g.awardExtraBall();
       }
@@ -406,6 +427,7 @@ export class RavenmoorRules implements TableRules {
     // A new cycle of missions begins.
     this.missionsDone.clear();
     this.missionIndex = 0;
+    this.logCampaign(g);
     this.signal = 0;
   }
 

@@ -29,6 +29,8 @@ speed, skid/roll state and spin. `?physics=sim` (default) or `?physics=arcade` p
 | **Ravenmoor Signal** | Always open | The Warden |
 | **Halcyon Signal Station** | Defeat the Warden (saved on the device) | The Mother Transmitter |
 
+Progress toward each boss (Ravenmoor missions; Halcyon pylons and keypad digits) is saved between games.
+
 Tap the DMD (score display) for the menu: resume, physics profile, restart, back to the machines.
 
 ## Physics profiles

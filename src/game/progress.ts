@@ -7,6 +7,16 @@ export interface Progress {
   /** The Mother Transmitter destroyed on Halcyon Signal Station. */
   motherDestroyed: boolean;
   best: Record<string, number>;
+  /**
+   * Campaign log per machine: objectives completed so far, kept between games until that machine's boss is
+   * beaten (Ravenmoor: missions; Halcyon: pylons and keypad digits).
+   */
+  campaign: Record<string, CampaignLog>;
+}
+
+export interface CampaignLog {
+  done: string[];
+  digits?: number;
 }
 
 /** Minimal storage interface so tests can pass an in-memory store. */
@@ -35,7 +45,7 @@ function defaultStore(): KeyValueStore {
 }
 
 export function loadProgress(store: KeyValueStore = defaultStore()): Progress {
-  const fresh: Progress = { wardenDefeated: false, motherDestroyed: false, best: {} };
+  const fresh: Progress = { wardenDefeated: false, motherDestroyed: false, best: {}, campaign: {} };
   try {
     const raw = store.getItem(KEY);
     if (!raw) return fresh;
@@ -44,10 +54,24 @@ export function loadProgress(store: KeyValueStore = defaultStore()): Progress {
       wardenDefeated: p.wardenDefeated === true,
       motherDestroyed: p.motherDestroyed === true,
       best: typeof p.best === 'object' && p.best ? { ...p.best } : {},
+      campaign: cleanCampaign(p.campaign),
     };
   } catch {
     return fresh;
   }
+}
+
+function cleanCampaign(raw: unknown): Record<string, CampaignLog> {
+  const out: Record<string, CampaignLog> = {};
+  if (typeof raw !== 'object' || !raw) return out;
+  for (const [table, log] of Object.entries(raw as Record<string, Partial<CampaignLog>>)) {
+    if (!log || !Array.isArray(log.done)) continue;
+    out[table] = {
+      done: log.done.filter((x): x is string => typeof x === 'string'),
+      digits: typeof log.digits === 'number' ? Math.max(0, Math.min(4, Math.floor(log.digits))) : undefined,
+    };
+  }
+  return out;
 }
 
 export function saveProgress(p: Progress, store: KeyValueStore = defaultStore()): void {

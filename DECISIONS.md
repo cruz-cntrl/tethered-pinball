@@ -110,3 +110,10 @@ Choices made where the brief was open, with the reasoning.
     up to one step (~7 px). Every moving part now keeps its previous step and the view draws it blended to the
     frame's exact moment ("fix your timestep"). Measured with jittery 60 Hz timing and a dropped frame: worst
     frame-to-frame error 6.9 px → 0.35 px. Subway teleports snap instead of sliding across the table.
+43. **Campaign progress between games** (owner: "I can't beat the first machine"). Reaching the Warden in one
+    3-ball game took ~50 precise shots, and the Supply Crate (the mission-start shot) is one of the hardest
+    Simulation shots. Completed missions (Ravenmoor) and secured pylons + decoded keypad digits (Halcyon) are now
+    saved on the device until that machine's boss is beaten, then the log starts over. The extra ball still needs
+    two missions/pylons *in one game*, so it cannot be farmed from saved progress. The machine-select cards show the
+    log ("MISSIONS 2/5", "PYLONS 1/3 · CODE 2/4"). The Supply Crate and SIGNAL length were deliberately left as
+    they are.

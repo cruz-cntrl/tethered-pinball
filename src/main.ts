@@ -50,9 +50,18 @@ if (chosen && canPlay(chosen)) {
 } else {
   showMachineSelect(
     app,
-    MACHINES.map((m) => ({ machine: m, unlocked: canPlay(m), best: progress.best[m.id] ?? 0 })),
+    MACHINES.map((m) => ({ machine: m, unlocked: canPlay(m), best: progress.best[m.id] ?? 0, log: campaignLine(m.id) })),
     (m) => navigate({ table: m.id }),
   );
+}
+
+/** The machine-select card's progress line. */
+function campaignLine(id: string): string {
+  const log = progress.campaign[id];
+  if (!log) return '';
+  if (id === 'ravenmoor') return log.done.length ? `MISSIONS ${log.done.length}/5` : '';
+  if (id === 'halcyon') return log.done.length || log.digits ? `PYLONS ${log.done.length}/3 · CODE ${log.digits ?? 0}/4` : '';
+  return '';
 }
 
 function boot(machine: Machine): void {

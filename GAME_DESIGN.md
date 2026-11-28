@@ -66,6 +66,8 @@ No downloaded art or audio files.
   5. *Rewirer:* hit 4 different shots in a combo chain within 20 s.
 - **Wizard mode, The Warden:** after all 5 missions. 2-ball fight, 150 health on a DMD bar; every major shot deals
   damage. Defeating him awards "SIGNAL CUT" (25M) and **unlocks Halcyon Signal Station** (saved on the device).
+- **Campaign:** completed missions are saved on the device between games until the Warden is beaten (the
+  machine-select card shows "MISSIONS n/5"). Halcyon saves pylons and keypad digits the same way.
 - **Chip Storm multiball:** 3 locks → 3 balls. Ramps = Jackpot (escalating), captive ball = Super Jackpot.
 - **Ball save:** 10 s from the first switch of each ball. Multiball adds its own save. Kickback relit by all 4 inlane/outlane lanes.
 - **Extra balls:** at the 2nd mission complete and the first Chip Storm Super Jackpot. One at a time, max 1 banked.

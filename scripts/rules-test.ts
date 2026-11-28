@@ -27,19 +27,19 @@ interface Rig<R = RavenmoorRules> {
   store: KeyValueStore;
 }
 
-function rig(tableId = 'ravenmoor', opts: { wardenReady?: boolean } = {}): Rig {
-  return makeRig(tableId, new RavenmoorRules(opts));
+function rig(tableId = 'ravenmoor', opts: { wardenReady?: boolean } = {}, store?: KeyValueStore): Rig {
+  return makeRig(tableId, new RavenmoorRules(opts), store);
 }
 
-function halcyonRig(opts: { motherReady?: boolean } = {}): Rig<HalcyonRules> {
-  return makeRig('halcyon', new HalcyonRules(opts));
+function halcyonRig(opts: { motherReady?: boolean } = {}, store?: KeyValueStore): Rig<HalcyonRules> {
+  return makeRig('halcyon', new HalcyonRules(opts), store);
 }
 
-function makeRig<R extends RavenmoorRules | HalcyonRules>(tableId: string, r: R): Rig<R> {
+function makeRig<R extends RavenmoorRules | HalcyonRules>(tableId: string, r: R, given?: KeyValueStore): Rig<R> {
   applyProfile('sim');
   const machine = MACHINES.find((m) => m.id === tableId)!;
   const w = new World(machine.def);
-  const store = memStore();
+  const store = given ?? memStore();
   const g = new Game(w, r, { store });
   w.onEvent = (e) => g.onEvent(e);
   g.start();
@@ -254,6 +254,53 @@ function drainAll(g: Game): void {
   const saved = loadProgress(rg.store).motherDestroyed;
   check('Halcyon: Mother Transmitter fight + pulse', fighting && pulsed, `fight ${fighting}, magnet pulse at 21 s ${pulsed}`);
   check('Halcyon: Mother destroyed + saved', !rg.r.mother && saved, `${shots} ramp shots, saved ${saved}`);
+}
+
+// 16. Campaign: missions are saved between games until the Warden falls.
+{
+  const store = memStore();
+  const a = rig('ravenmoor', {}, store);
+  a.r.signal = 6;
+  ev(a.g, 'holeEnter', 'crate');
+  ev(a.g, 'bankDown', 'zombies');
+  ev(a.g, 'bankDown', 'zombies');
+  const b = rig('ravenmoor', {}, store); // a new game, later
+  b.g.update(0.01);
+  const kept = b.r.missionsDone.has('barricade') && b.r.missionIndex === 1 && b.g.lamps.get('mission0') === 'on';
+  check('campaign: missions carry over to the next game', kept, `done ${[...b.r.missionsDone]}, next mission ${b.r.missionIndex + 1}`);
+
+  // One mission in this game after one logged earlier: no extra ball yet (it needs two in one game).
+  b.r.signal = 6;
+  ev(b.g, 'holeEnter', 'crate');
+  for (let i = 0; i < 8; i++) ev(b.g, 'rollover', i % 2 ? 'orbitL' : 'orbitR', { ball: Object.assign(b.w.playBalls[0], { vy: 5 }) });
+  check('campaign: extra ball needs 2 missions in one game', b.r.missionsDone.size === 2 && b.g.extraBalls === 0, `missions ${b.r.missionsDone.size}, extra balls ${b.g.extraBalls}`);
+
+  // Five logged missions: the next game starts with the Warden lit; beating him clears the log for a new cycle.
+  store.setItem('tethered-pinball:progress:v1', JSON.stringify({ campaign: { ravenmoor: { done: ['barricade', 'hounds', 'power', 'deadair', 'rewirer'] } } }));
+  const c = rig('ravenmoor', {}, store);
+  const ready = c.r.wardenReady;
+  ev(c.g, 'holeEnter', 'crate');
+  for (let i = 0; i < 40 && c.r.warden; i++) ev(c.g, 'ramp', 'asylum');
+  const cleared = (loadProgress(store).campaign.ravenmoor?.done.length ?? -1) === 0 && loadProgress(store).wardenDefeated;
+  check('campaign: logged missions light the Warden', ready, `Warden ready at game start ${ready}`);
+  check('campaign: beating the Warden starts a new log', cleared, `log after victory ${JSON.stringify(loadProgress(store).campaign.ravenmoor)}`);
+}
+
+// 17. Halcyon campaign: pylons and keypad digits carry over; all of them light the Mother Transmitter.
+{
+  const store = memStore();
+  const a = halcyonRig({}, store);
+  for (let i = 0; i < 4; i++) ev(a.g, 'standup', `array${i}`);
+  const up = () => ({ ball: Object.assign(a.w.playBalls[0], { vy: 5 }) });
+  ev(a.g, 'rollover', 'orbitL', up());
+  ev(a.g, 'rollover', 'orbitR', up());
+  ev(a.g, 'holeEnter', 'control');
+  for (let i = 0; i < 3; i++) ev(a.g, 'ramp', 'antenna');
+  const b = halcyonRig({}, store);
+  check('Halcyon campaign carries over', b.r.digits === 1 && b.r.pylonsDone.has('north') && b.r.pylonIndex === 1, `digits ${b.r.digits}, pylons ${[...b.r.pylonsDone]}`);
+  store.setItem('tethered-pinball:progress:v1', JSON.stringify({ wardenDefeated: true, campaign: { halcyon: { done: ['north', 'east', 'west'], digits: 4 } } }));
+  const c = halcyonRig({}, store);
+  check('Halcyon: full log lights the Mother', c.r.motherReady, `Mother ready at game start ${c.r.motherReady}`);
 }
 
 // 11. Bots play complete games with real physics on both machines: games must end cleanly, balls never get

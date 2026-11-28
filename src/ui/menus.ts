@@ -4,6 +4,8 @@ export interface MachineCard {
   machine: Machine;
   unlocked: boolean;
   best: number;
+  /** Campaign progress line, e.g. "MISSIONS 2/5" ('' when nothing is logged). */
+  log: string;
 }
 
 /**
@@ -33,7 +35,7 @@ export function showMachineSelect(
     card.innerHTML = `
       <span class="name">${c.machine.name}</span>
       <span class="tagline">${c.unlocked ? c.machine.tagline : '█▓▒░ SIGNAL LOST ░▒▓█'}</span>
-      <span class="status">${c.unlocked ? (c.best ? `BEST ${c.best.toLocaleString('en-US')}` : 'PRESS TO PLAY') : `🔒 ${c.machine.lockText}`}</span>`;
+      <span class="status">${c.unlocked ? [c.log, c.best ? `BEST ${c.best.toLocaleString('en-US')}` : 'PRESS TO PLAY'].filter(Boolean).join(' · ') : `🔒 ${c.machine.lockText}`}</span>`;
     if (c.unlocked) card.addEventListener('click', () => onPick(c.machine));
     list.appendChild(card);
   }

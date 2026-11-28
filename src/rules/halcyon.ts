@@ -86,6 +86,8 @@ export class HalcyonRules implements TableRules {
   power = 0;
   extraBallFromPylons = false;
   extraBallFromSuper = false;
+  /** Pylons secured in this game (the extra ball comes from the second of these). */
+  pylonsThisGame = 0;
   motherReady = false;
   // Per ball / modes
   lanes = new Set<string>();
@@ -105,11 +107,16 @@ export class HalcyonRules implements TableRules {
   }
 
   setup(g: Game): void {
+    // Pylons and keypad digits are a campaign: logged on the device until the Mother Transmitter falls.
     const ready = !!this.opts.motherReady;
-    this.digits = ready ? 4 : 0;
-    this.pylonsDone = new Set(ready ? PYLONS.map((p) => p.id) : []);
-    this.pylonIndex = ready ? PYLONS.length : 0;
-    this.motherReady = ready;
+    const log = g.progress.campaign[this.tableId];
+    this.digits = ready ? 4 : (log?.digits ?? 0);
+    this.pylonsDone = new Set((ready ? PYLONS.map((p) => p.id) : (log?.done ?? [])).filter((id) => PYLONS.some((p) => p.id === id)));
+    this.pylonIndex = this.nextPylon();
+    this.motherReady = this.pylonsDone.size === PYLONS.length && this.digits === 4;
+    this.pylonsThisGame = 0;
+    if (this.motherReady) g.message('THE MOTHER TRANSMITTER', 'SHOOT THE CONTROL ROOM', 3, 3);
+    else if (this.pylonsDone.size || this.digits) g.message('STATION LOG', `PYLONS ${this.pylonsDone.size}/3  CODE ${this.digits}/4`, 2.5, 3);
     this.array.clear();
     this.orbitsSwept.clear();
     this.pylonLit = false;
@@ -254,6 +261,7 @@ export class HalcyonRules implements TableRules {
       const code = '7319'.slice(0, this.digits).padEnd(4, '-');
       g.award(`CODE ${code}`, SCORE.digit, 2, 4);
       if (this.digits === 4) g.message('KEYPAD CODE', 'COMPLETE', 2, 4);
+      this.logCampaign(g);
       this.checkMotherReady(g);
     }
   }
@@ -346,14 +354,28 @@ export class HalcyonRules implements TableRules {
     }
     this.endPylon(g);
     this.pylonsDone.add(p.def.id);
-    this.pylonIndex++;
+    this.pylonIndex = this.nextPylon();
+    this.pylonsThisGame++;
+    this.logCampaign(g);
     g.count('pylons');
     g.award(`${p.def.name} SECURED`, p.def.reward, 2.6, 6);
-    if (this.pylonsDone.size === 2 && !this.extraBallFromPylons) {
+    if (this.pylonsThisGame === 2 && !this.extraBallFromPylons) {
       this.extraBallFromPylons = true;
       g.awardExtraBall();
     }
     this.checkMotherReady(g);
+  }
+
+  /** First pylon not yet secured (PYLONS.length when all are). */
+  private nextPylon(): number {
+    const i = PYLONS.findIndex((p) => !this.pylonsDone.has(p.id));
+    return i < 0 ? PYLONS.length : i;
+  }
+
+  /** Save secured pylons and decoded digits to the device. */
+  private logCampaign(g: Game): void {
+    g.progress.campaign[this.tableId] = { done: [...this.pylonsDone], digits: this.digits };
+    g.saveProgress();
   }
 
   private endPylon(g: Game): void {
@@ -414,6 +436,7 @@ export class HalcyonRules implements TableRules {
     this.pylonsDone.clear();
     this.pylonIndex = 0;
     this.digits = 0;
+    this.logCampaign(g);
   }
 
   // ---------------------------------------------------------------------------------------------------------
