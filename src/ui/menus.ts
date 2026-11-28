@@ -44,6 +44,8 @@ export function showMachineSelect(
 }
 
 export interface PauseActions {
+  /** Flip the sound setting; returns the new state (true = on). */
+  toggleSound(): boolean;
   resume(): void;
   restart(): void;
   toggleProfile(): void;
@@ -54,13 +56,14 @@ export interface PauseActions {
 export class PauseMenu {
   readonly root: HTMLElement;
 
-  constructor(parent: HTMLElement, profileLabel: string, actions: PauseActions) {
+  constructor(parent: HTMLElement, profileLabel: string, soundOn: boolean, actions: PauseActions) {
     this.root = document.createElement('div');
     this.root.className = 'pause';
     this.root.innerHTML = `
       <div class="panel">
         <h2>PAUSED</h2>
         <button data-act="resume">RESUME</button>
+        <button data-act="sound">SOUND: ${soundOn ? 'ON' : 'OFF'}</button>
         <button data-act="profile">PHYSICS: ${profileLabel}</button>
         <button data-act="restart">RESTART GAME</button>
         <button data-act="machines">MACHINES</button>
@@ -70,6 +73,11 @@ export class PauseMenu {
       profile: actions.toggleProfile,
       restart: actions.restart,
       machines: actions.machines,
+      sound: () => {
+        const on = actions.toggleSound();
+        const btn = this.root.querySelector<HTMLButtonElement>('button[data-act="sound"]');
+        if (btn) btn.textContent = `SOUND: ${on ? 'ON' : 'OFF'}`;
+      },
     };
     this.root.addEventListener('click', (e) => {
       const act = (e.target as HTMLElement).closest('button')?.dataset.act;

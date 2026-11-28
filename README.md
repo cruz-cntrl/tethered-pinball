@@ -31,7 +31,7 @@ speed, skid/roll state and spin. `?physics=sim` (default) or `?physics=arcade` p
 
 Progress toward each boss (Ravenmoor missions; Halcyon pylons and keypad digits) is saved between games.
 
-Tap the DMD (score display) for the menu: resume, physics profile, restart, back to the machines.
+Tap the DMD (score display) for the menu: resume, sound on/off, physics profile, restart, back to the machines.
 
 ## Physics profiles
 
@@ -49,6 +49,7 @@ Switch in game with **`F`** or **DMD → menu → PHYSICS** (the choice is kept 
 ```bash
 npm run test:physics   # 38 checks x 2 profiles: tunnelling, rolling/spin, flippers, every element, shot map, stuck-ball hunt
 npm run test:rules     # rules engine + Ravenmoor rules: scoring, missions, multiball, Warden, unlock, bots playing full games
+npm run check:audio    # measures all 40 sounds in a browser: clipping, level, phone-speaker energy, loop seams
 npm run test:shots     # browser smoke test (plunge, flippers, touch, profiles, ramp + targets) + screenshots in shots/
 ```
 

@@ -61,8 +61,13 @@ Status key: ☐ to do · ◐ in progress · ☑ done. ⛓ = dependency, ⚠ = bl
 - ☑ Final boss: the Mother Transmitter (2-ball, 200 HP, signal pulses grab the ball); defeat is saved
 - ☐ Remaining from the original Phase 4 list: 128×32 bitmap DMD font + animations (moved to Phase 6 polish)
 
-## Phase 5: Audio (SFX only) ⛓ Phase 2
-- ☐ OfflineAudioContext SFX bank, ball-roll loop, iOS audio unlock, phone-speaker mix check
+## Phase 5: Audio (SFX only) ⛓ Phase 2 · ☑ complete
+- ☑ 40 procedural sounds rendered at load (OfflineAudioContext): coils, impacts by surface, targets, holes,
+  plunger, drain, knocker, tilt; stingers (jackpots, missions, multiball, bosses, unlock); zombie moan
+- ☑ Loops: ball roll (speed-driven, per ball), ramp rattle, Signal Magnet hum, Radar Dish motor
+- ☑ Engine: iOS unlock on first touch, stereo pan by ball position, voice limits, compressor, pause/hide
+  suspend, SOUND on/off in the menu (saved)
+- ☑ `npm run check:audio`: every sound measured in a browser (clipping, level, energy above 300 Hz, loop seams)
 
 ## Phase 6: Shell ⛓ Phases 3–4
 - ☐ Touch + keyboard input, nudge, left-handed swap

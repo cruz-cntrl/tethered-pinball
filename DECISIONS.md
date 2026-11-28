@@ -117,3 +117,16 @@ Choices made where the brief was open, with the reasoning.
     two missions/pylons *in one game*, so it cannot be farmed from saved progress. The machine-select cards show the
     log ("MISSIONS 2/5", "PYLONS 1/3 · CODE 2/4"). The Supply Crate and SIGNAL length were deliberately left as
     they are.
+44. **Sound is a separate layer fed by events.** Physics impacts (by surface and speed), element events, flipper
+    coil edges, the plunger and rule cues (`Game.cue`) drive a `SoundBridge`; the game logic never touches audio,
+    so the headless tests are unaffected.
+45. **Phone voicing, verified by measurement.** The first pass had 22 of 40 sounds with most of their energy below
+    300 Hz, which an iPhone speaker barely plays (the same finding as TETHERED). Every thump now carries a "bark"
+    at 3x and 5x its pitch, stingers sit an octave higher, the bank has a -12 dB low shelf below 260 Hz, and the
+    ball roll leans on its mid grain. `npm run check:audio` requires >= 50% of each sound's energy above 300 Hz:
+    all 40 pass (flipper 15% -> 71%, bumper 41% -> 73%).
+46. **The audio check's own bug.** It first analysed each sound under a Hann window, which is zero at t = 0 and so
+    erased the attack of every hit, flattering some sounds and condemning others. It now tapers only the last 5%;
+    with the honest measurement 10 impacts failed and were re-voiced.
+47. **Loops cross-fade their tail into their head** (equal power, 80 ms) and modulations use whole cycles per loop,
+    so they repeat without clicks (seam jumps 0.1x to 0.8x of the loop's own 99th-percentile step).

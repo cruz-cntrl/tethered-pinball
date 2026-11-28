@@ -205,7 +205,10 @@ export class HalcyonRules implements TableRules {
       g.add(SCORE.lane);
       if (this.skillLive) {
         this.skillLive = false;
-        if (LANES[this.skillLane] === letter) g.award('SKILL SHOT', SCORE.skillShot, 2, 4);
+        if (LANES[this.skillLane] === letter) {
+          g.award('SKILL SHOT', SCORE.skillShot, 2, 4);
+          g.cue('skillShot');
+        }
       }
       this.lanes.add(letter);
       if (this.lanes.size === LANES.length) {
@@ -250,6 +253,7 @@ export class HalcyonRules implements TableRules {
       this.overload.superLit = false;
       this.overload.jackpots = 0;
       g.award('SUPER JACKPOT', SCORE.superJackpot, 3, 6);
+      g.cue('superJackpot');
       if (!this.extraBallFromSuper) {
         this.extraBallFromSuper = true;
         g.awardExtraBall();
@@ -260,6 +264,7 @@ export class HalcyonRules implements TableRules {
       this.digits++;
       const code = '7319'.slice(0, this.digits).padEnd(4, '-');
       g.award(`CODE ${code}`, SCORE.digit, 2, 4);
+      g.cue('skillShot');
       if (this.digits === 4) g.message('KEYPAD CODE', 'COMPLETE', 2, 4);
       this.logCampaign(g);
       this.checkMotherReady(g);
@@ -272,6 +277,7 @@ export class HalcyonRules implements TableRules {
       if (this.lastShot && g.time - this.lastShot.at < COMBO_WINDOW) {
         this.combo++;
         g.award(`${this.combo + 1}-WAY COMBO`, SCORE.combo * this.combo, 1.4, 3);
+        g.cue('combo');
         if (this.combo === 2 && g.pfx < 5) {
           g.pfx++;
           g.pfxTime = 30;
@@ -303,6 +309,7 @@ export class HalcyonRules implements TableRules {
       const value = SCORE.jackpot + SCORE.jackpotStep * this.overload.jackpots;
       this.overload.jackpots++;
       g.award('JACKPOT', value, 2, 5);
+      g.cue('jackpot');
       if (this.overload.jackpots >= 2 && !this.overload.superLit) {
         this.overload.superLit = true;
         g.message('SUPER JACKPOT', 'LIGHT ALL 4 ARRAY TARGETS', 2, 4);
@@ -336,6 +343,7 @@ export class HalcyonRules implements TableRules {
       this.pylon = { def, timeLeft: def.seconds, progress: 0 };
       if (hole) hole.holdFor = 2.5;
       g.message(def.name, def.brief, 2.6, 5);
+      g.cue('missionStart');
       g.grantBallSave(6);
       if (def.id === 'north') this.setDish(g, DISH_FAST);
       if (def.id === 'east') g.mood = 'storm';
@@ -359,6 +367,7 @@ export class HalcyonRules implements TableRules {
     this.logCampaign(g);
     g.count('pylons');
     g.award(`${p.def.name} SECURED`, p.def.reward, 2.6, 6);
+    g.cue('missionComplete');
     if (this.pylonsThisGame === 2 && !this.extraBallFromPylons) {
       this.extraBallFromPylons = true;
       g.awardExtraBall();
@@ -400,6 +409,7 @@ export class HalcyonRules implements TableRules {
     g.mood = 'boss';
     this.setDish(g, DISH_FAST);
     g.message('THE MOTHER TRANSMITTER', 'CUT THE SIGNAL', 3.2, 7);
+    g.cue('bossStart');
     g.addBalls(1, 15);
   }
 
@@ -409,6 +419,7 @@ export class HalcyonRules implements TableRules {
       m.addABall = false;
       g.addBalls(1, 8);
       g.message('ADD-A-BALL', '', 1.6, 5);
+      g.cue('lock');
       return;
     }
     if (shot === 'array') return; // stand-ups already dealt their damage one by one
@@ -421,13 +432,17 @@ export class HalcyonRules implements TableRules {
     if (!m) return;
     m.health = Math.max(0, m.health - dmg);
     g.add(dmg * 60_000);
-    if (shot) g.message('MOTHER TRANSMITTER', `-${dmg}`, 0.9, 3, m.health / MOTHER_HEALTH);
+    if (shot) {
+      g.message('MOTHER TRANSMITTER', `-${dmg}`, 0.9, 3, m.health / MOTHER_HEALTH);
+      if (m.health > 0) g.cue('bossHit');
+    }
     if (m.health > 0) return;
     this.mother = null;
     this.setMagnet(g, false);
     this.setDish(g, DISH_NORMAL);
     g.mood = 'normal';
     g.award('SIGNAL CUT FOREVER', SCORE.motherDestroyed, 4, 9);
+    g.cue('bossDefeated');
     const first = !g.progress.motherDestroyed;
     g.progress.motherDestroyed = true;
     g.saveProgress();
@@ -449,6 +464,7 @@ export class HalcyonRules implements TableRules {
       this.overload = { jackpots: 0, superLit: false };
       g.mood = 'storm';
       g.message('OVERLOAD', 'MULTIBALL', 3, 7);
+      g.cue('multiball');
       g.addBalls(1, 15);
       return;
     }
@@ -504,6 +520,7 @@ export class HalcyonRules implements TableRules {
       if (this.pylon.def.id === 'west') this.cycleMagnet(g, 6, 2);
       if (this.pylon.timeLeft <= 0) {
         g.message('PYLON LOST', this.pylon.def.name, 2, 5);
+        g.cue('missionFailed');
         this.endPylon(g);
       }
     }
@@ -520,6 +537,7 @@ export class HalcyonRules implements TableRules {
           m.pulsing = PULSE_LENGTH;
           this.setMagnet(g, true);
           g.message('SIGNAL PULSE', 'THE MOTHER PULLS', 1.6, 4);
+          g.cue('warning');
         }
       }
     }

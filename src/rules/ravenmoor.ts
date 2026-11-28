@@ -170,6 +170,7 @@ export class RavenmoorRules implements TableRules {
           if (!this.lockLit && !this.storm && !this.warden) {
             this.lockLit = true;
             g.message('HORDE CLEARED', 'CELL LOCK IS LIT', 2, 3);
+            g.cue('moan');
           }
           if (this.mission?.def.id === 'barricade') this.missionProgress(g, 1);
           this.bankResetAt.set('zombies', g.time + (this.mission?.def.id === 'barricade' ? 0.5 : 1.5));
@@ -207,7 +208,10 @@ export class RavenmoorRules implements TableRules {
       g.add(SCORE.lane);
       if (this.skillLive) {
         this.skillLive = false;
-        if (LANES[this.skillLane] === letter) g.award('SKILL SHOT', SCORE.skillShot, 2, 4);
+        if (LANES[this.skillLane] === letter) {
+          g.award('SKILL SHOT', SCORE.skillShot, 2, 4);
+          g.cue('skillShot');
+        }
       }
       this.lanes.add(letter);
       if (this.lanes.size === LANES.length) {
@@ -249,6 +253,7 @@ export class RavenmoorRules implements TableRules {
       if (this.lastShot && g.time - this.lastShot.at < COMBO_WINDOW) {
         this.combo++;
         g.award(`${this.combo + 1}-WAY COMBO`, SCORE.combo * this.combo, 1.4, 3);
+        g.cue('combo');
         if (this.combo === 2 && g.pfx < 5) {
           g.pfx++;
           g.pfxTime = 30;
@@ -276,6 +281,7 @@ export class RavenmoorRules implements TableRules {
       const value = SCORE.jackpot + SCORE.jackpotStep * this.storm.jackpots;
       this.storm.jackpots++;
       g.award('JACKPOT', value, 2, 5);
+      g.cue('jackpot');
       if (this.storm.jackpots >= 2 && !this.storm.superLit) {
         this.storm.superLit = true;
         g.message('SUPER JACKPOT', 'IS LIT AT THE BEACON', 2, 4);
@@ -284,6 +290,7 @@ export class RavenmoorRules implements TableRules {
       this.storm.superLit = false;
       this.storm.jackpots = 0;
       g.award('SUPER JACKPOT', SCORE.superJackpot, 3, 6);
+      g.cue('superJackpot');
       if (!this.extraBallFromSuper) {
         this.extraBallFromSuper = true;
         g.awardExtraBall();
@@ -313,6 +320,7 @@ export class RavenmoorRules implements TableRules {
       this.signal = 0;
       if (hole) hole.holdFor = 2.5;
       g.message(`MISSION ${this.missionIndex + 1}`, def.name, 2.4, 5);
+      g.cue(def.id === 'hounds' ? 'moan' : 'missionStart');
       g.grantBallSave(6);
       if (def.id === 'hounds') g.mood = 'hounds';
       return;
@@ -376,6 +384,7 @@ export class RavenmoorRules implements TableRules {
       g.mood = this.storm ? 'storm' : 'normal';
       g.count('missions');
       g.award('MISSION COMPLETE', m.def.reward, 2.6, 6);
+      g.cue('missionComplete');
       if (this.missionsThisGame === 2 && !this.extraBallFromMissions) {
         this.extraBallFromMissions = true;
         g.awardExtraBall();
@@ -394,6 +403,7 @@ export class RavenmoorRules implements TableRules {
     this.warden = { health: WARDEN_HEALTH, addABall: false };
     g.mood = 'boss';
     g.message('THE WARDEN', 'DESTROY HIS SIGNAL', 3, 7);
+    g.cue('bossStart');
     g.addBalls(1, 15);
   }
 
@@ -403,6 +413,7 @@ export class RavenmoorRules implements TableRules {
       w.addABall = false;
       g.addBalls(1, 8);
       g.message('ADD-A-BALL', '', 1.6, 5);
+      g.cue('lock');
       return;
     }
     const dmg = WARDEN_DAMAGE[shot] ?? 0;
@@ -414,16 +425,23 @@ export class RavenmoorRules implements TableRules {
     if (!w) return;
     w.health = Math.max(0, w.health - dmg);
     g.add(dmg * 50_000);
-    if (shot) g.message('THE WARDEN', `-${dmg}`, 0.9, 3, w.health / WARDEN_HEALTH);
+    if (shot) {
+      g.message('THE WARDEN', `-${dmg}`, 0.9, 3, w.health / WARDEN_HEALTH);
+      if (w.health > 0) g.cue('bossHit');
+    }
     if (w.health > 0) return;
     // Victory.
     this.warden = null;
     g.mood = 'normal';
     g.award('SIGNAL CUT', SCORE.wardenDefeated, 4, 9);
+    g.cue('bossDefeated');
     const firstTime = !g.progress.wardenDefeated;
     g.progress.wardenDefeated = true;
     g.saveProgress();
-    if (firstTime) g.message('HALCYON STATION', 'UNLOCKED', 5, 8);
+    if (firstTime) {
+      g.message('HALCYON STATION', 'UNLOCKED', 5, 8);
+      g.cue('unlock');
+    }
     // A new cycle of missions begins.
     this.missionsDone.clear();
     this.missionIndex = 0;
@@ -443,6 +461,7 @@ export class RavenmoorRules implements TableRules {
     this.locks++;
     if (this.locks < 3) {
       g.message(`BALL ${this.locks} LOCKED`, 'CLEAR THE HORDE AGAIN', 2, 4);
+      g.cue('lock');
       return;
     }
     this.locks = 0;
@@ -451,6 +470,7 @@ export class RavenmoorRules implements TableRules {
     const hole = g.world.holes.find((h) => h.def.id === 'lock');
     if (hole) hole.holdFor = 2.5;
     g.message('CHIP STORM', 'MULTIBALL', 3, 7);
+    g.cue('multiball');
     g.addBalls(2, 15);
   }
 
@@ -501,6 +521,7 @@ export class RavenmoorRules implements TableRules {
       this.mission.timeLeft -= dt;
       if (this.mission.timeLeft <= 0) {
         g.message('MISSION FAILED', this.mission.def.name, 2, 5);
+        g.cue('missionFailed');
         this.mission = null;
         g.mood = this.storm ? 'storm' : 'normal';
       }

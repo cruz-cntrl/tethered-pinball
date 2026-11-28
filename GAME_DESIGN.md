@@ -129,10 +129,18 @@ Touch targets ≥ 64 px. Flipper zones cover the bottom 60 % of each half. Respe
 
 ## Audio (SFX only)
 
-Rendered at load with OfflineAudioContext, layered and filtered, with no 8-bit timbres. Mixed for phone speakers
-(300 Hz–2.5 kHz body), the same technique as TETHERED: flipper solenoid clack, ball roll (speed-modulated loop),
-bumper zap, sling thwack, drop-target thud + reset, spinner whirr, ramp rattle, saucer kick, lock clunk,
-multiball alarm, jackpot chord stinger, tilt buzzer, knocker (extra ball/replay), drain thunk, zombie moan accents.
+40 sounds rendered at load with an OfflineAudioContext from layered tones, filtered noise and envelopes (no
+samples, no 8-bit timbres), mixed for phone speakers: every sound keeps at least half its energy above 300 Hz.
+
+| Group | Sounds |
+|---|---|
+| Mechanics | flipper coil up / down, plunger spring, bumper coil + Tesla arc, slingshot, drop target, bank reset, kicker eject, scoop / saucer catch, knocker, drain, tilt buzzer, danger warning |
+| Ball | rail tick, rubber thud, ball-on-ball clack, spinner tick, rollover click, stand-up tock; loops: rolling (pitch and level follow speed), ramp rattle |
+| Toys | Signal Magnet hum, Radar Dish motor (loops) |
+| Stingers | skill shot, combo, jackpot, super jackpot, mission start / complete / failed, multiball siren, ball locked, ball saved, game start / over, boss start / hit / defeated, machine unlocked, zombie moan |
+
+Sounds pan with the ball's position, overlapping copies are limited per sound, and everything passes a gentle
+compressor. Audio unlocks on the first touch (iOS) and suspends while paused. SOUND on/off lives in the menu.
 
 ## Physics (technical decision)
 

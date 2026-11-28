@@ -87,6 +87,8 @@ export class Game {
   time = 0;
   /** True from the last ball draining until the new game starts. */
   newBest = false;
+  /** Sound cues (stingers, knocker, tilt...); the audio layer listens. */
+  onCue: ((name: string) => void) | null = null;
 
   private messages: Message[] = [];
   private launchQueue = 0;
@@ -138,10 +140,15 @@ export class Game {
     this.rules.setup(this);
     this.startBall();
     this.message('PLAYER 1', `BALL 1 OF ${this.ballsPerGame}`, 1.8, 1);
+    this.cue('gameStart');
   }
 
   // ---------------------------------------------------------------------------------------------------------
   // Scoring and display
+
+  cue(name: string): void {
+    this.onCue?.(name);
+  }
 
   stat(key: string): number {
     return this.stats.get(key) ?? 0;
@@ -219,6 +226,7 @@ export class Game {
   awardExtraBall(): void {
     this.extraBalls++;
     this.message('EXTRA BALL', 'SHOOT AGAIN', 2.5, 4);
+    this.cue('knocker');
   }
 
   private startBall(): void {
@@ -259,8 +267,10 @@ export class Game {
         for (const k of this.world.kickbacks) k.armed = false;
         this.messages = [];
         this.message('TILT', '', 99, 9);
+        this.cue('tilt');
       } else {
         this.message('DANGER', this.tiltWarnings === 2 ? 'DANGER' : '', 1.5, 8);
+        this.cue('warning');
       }
     }
   }
@@ -286,6 +296,7 @@ export class Game {
       // Ball save: put it straight back.
       this.launchQueue++;
       this.message('BALL SAVED', '', 1.8, 5);
+      this.cue('ballSaved');
       return;
     }
     const left = this.ballsInPlay;
@@ -332,6 +343,7 @@ export class Game {
       this.progress.best[this.rules.tableId] = this.score;
     }
     this.saveProgress();
+    this.cue('gameOver');
   }
 
   saveProgress(): void {

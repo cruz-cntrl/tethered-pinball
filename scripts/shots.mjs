@@ -54,6 +54,12 @@ function report(name, ok, detail) {
   await s.p.keyboard.up('KeyZ');
   await s.p.keyboard.up('KeyM');
   report('flippers respond to keys', up.every(Boolean), `left ${up[0]}, right ${up[1]}`);
+  const bank = await s.p.evaluate(async () => {
+    const a = window.__pinball.audio;
+    for (let i = 0; i < 50 && !a.ready; i++) await new Promise((r) => setTimeout(r, 100));
+    return { ready: a.ready, sounds: a.bank.size };
+  });
+  report('sound bank renders', bank.ready && bank.sounds >= 40, `${bank.sounds} sounds rendered`);
   report('phone: no console errors', s.errors.length === 0, s.errors.join(' | ') || 'clean');
   await s.ctx.close();
 }

@@ -10,7 +10,8 @@
     "test:physics": "node scripts/physics-test.ts",
     "test:shots": "node scripts/shots.mjs",
     "test": "npm run test:physics && npm run test:rules",
-    "test:rules": "node scripts/rules-test.ts"
+    "test:rules": "node scripts/rules-test.ts",
+    "check:audio": "node scripts/audio-check.mjs"
   },
   "dependencies": {
     "@fontsource/black-ops-one": "^5.3.0",

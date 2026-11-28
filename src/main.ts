@@ -12,6 +12,9 @@ import { FixedStepper } from './game/stepper.ts';
 import { MACHINES, machineById, type Machine } from './tables/index.ts';
 import { loadProgress } from './game/progress.ts';
 import { PauseMenu, showMachineSelect } from './ui/menus.ts';
+import { AudioEngine } from './audio/audio.ts';
+import { SoundBridge } from './audio/bridge.ts';
+import { loadPrefs, savePrefs } from './ui/prefs.ts';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.get('debug') === '1';
@@ -87,8 +90,22 @@ function boot(machine: Machine): void {
   plungerHint.innerHTML = '<span>PULL</span><b>▼</b>';
   app.appendChild(plungerHint);
 
+  // Sound: the bank renders in the background; the first touch or key unlocks audio on iOS.
+  const prefs = loadPrefs();
+  const audio = new AudioEngine(prefs.muted);
+  void audio.load();
+  const sound = new SoundBridge(audio, world);
+  world.onHit = (tag, speed, ball) => sound.impact(tag, speed, ball);
+  game.onCue = (name) => sound.cue(name);
+
   let paused = false;
-  const menu = new PauseMenu(app, PROFILE_LABEL[activeProfile], {
+  const menu = new PauseMenu(app, PROFILE_LABEL[activeProfile], !prefs.muted, {
+    toggleSound: () => {
+      prefs.muted = !prefs.muted;
+      savePrefs(prefs);
+      audio.setMuted(prefs.muted);
+      return !prefs.muted;
+    },
     resume: () => setPaused(false),
     restart: () => {
       game.start();
@@ -103,6 +120,7 @@ function boot(machine: Machine): void {
   world.onEvent = (e: PinEvent) => {
     view.onEvent(e);
     game.onEvent(e);
+    sound.event(e);
   };
   game.start();
   game.message(machine.name, PROFILE_TEXT, 2.2, 1);
@@ -114,6 +132,7 @@ function boot(machine: Machine): void {
   function setPaused(p: boolean): void {
     paused = p;
     menu.open = p;
+    audio.setPaused(p);
   }
 
   const input = new Input(renderer.domElement, {
@@ -188,12 +207,14 @@ function boot(machine: Machine): void {
     view.setMood(game.mood);
 
     view.sync(world, frameDt, alpha);
+    if (!paused) sound.frame();
     renderer.render(view.scene, camera);
     debug?.update(world, frameDt, renderer);
   });
 
   // Expose for automated tests (Playwright).
   (window as unknown as { __pinball: unknown }).__pinball = {
+    audio,
     world,
     input,
     view,
