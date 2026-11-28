@@ -185,26 +185,9 @@ export class ElementsView {
   }
 
   private buildRollovers(field: THREE.Group, table: TableDef, env: THREE.Texture): void {
+    // Wire rollover switches; the insert lights under them belong to the LampBank.
     const wire = new THREE.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 1, roughness: 0.25, envMap: env });
-    const wires: THREE.BufferGeometry[] = [];
-    for (const r of table.rollovers) {
-      // Insert light under the switch: letters for the top lanes, arrows elsewhere.
-      const letter = r.id.startsWith('lane') ? r.id.slice(4) : r.id.startsWith('orbit') ? '▲' : '•';
-      const mat = new THREE.MeshStandardMaterial({
-        map: insertTexture(letter),
-        emissive: 0xff8a1f,
-        emissiveMap: insertTexture(letter),
-        emissiveIntensity: 0.35,
-        transparent: true,
-        roughness: 0.3,
-        depthWrite: false,
-      });
-      const insert = new THREE.Mesh(new THREE.CircleGeometry(Math.min(0.16, r.r + 0.04), 28), mat);
-      insert.position.set(r.x, r.y - 0.18, 0.004);
-      field.add(insert);
-      this.addFlash(r.id, mat, 3);
-      wires.push(new THREE.TorusGeometry(0.075, 0.008, 6, 20).scale(1, 1.6, 1).translate(r.x, r.y, 0.01));
-    }
+    const wires = table.rollovers.map((r) => new THREE.TorusGeometry(0.075, 0.008, 6, 20).scale(1, 1.6, 1).translate(r.x, r.y, 0.01));
     field.add(new THREE.Mesh(mergeGeometries(wires), wire));
   }
 
@@ -311,29 +294,5 @@ function targetAtlas(kind: 'zombie' | 'relay'): THREE.CanvasTexture {
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-const insertCache = new Map<string, THREE.CanvasTexture>();
-function insertTexture(label: string): THREE.CanvasTexture {
-  const hit = insertCache.get(label);
-  if (hit) return hit;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(32, 32, 4, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,170,80,0.95)');
-  grad.addColorStop(0.7, 'rgba(200,90,20,0.75)');
-  grad.addColorStop(1, 'rgba(120,40,0,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  g.fillStyle = '#1a0800';
-  g.font = 'bold 34px "Courier New", monospace';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(label, 32, 34);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  insertCache.set(label, t);
   return t;
 }

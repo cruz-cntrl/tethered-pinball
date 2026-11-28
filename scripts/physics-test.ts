@@ -490,7 +490,7 @@ function suite(): void {
     check(`${hole.id} ${hole.kind}: catch, hold, eject`, !!caught && !!ejected && away && !skim, `held ${held.toFixed(2)} s, ejected ${away ? 'clear' : 'NOT clear'}; 3 m/s ball ${skim ? 'CAUGHT (wrong)' : 'skims over'}`);
   }
 
-  // E6. Mother Transmitter: with the relays down, a shot through the funnel drives the captive ball to its
+  // E6. Relay Beacon: with the relays down, a shot through the funnel drives the captive ball to its
   //     target; across 300 random hits the captive ball never leaves its channel.
   {
     const rand = rng(77);
@@ -548,7 +548,7 @@ function suite(): void {
       if (e.type === 'drop') return e.id.startsWith('zombies') ? 'zombie targets' : 'relay targets';
       if (e.type === 'holeEnter' && e.id === 'crate') return 'Supply Crate';
       if (e.type === 'holeEnter' && e.id === 'lock') return 'Cell Lock';
-      if (e.type === 'captive') return 'Mother Transmitter';
+      if (e.type === 'captive') return 'Relay Beacon';
       return null;
     };
     const shots = new Map<string, string[]>();
@@ -579,9 +579,9 @@ function suite(): void {
         t.segments.forEach((k) => (w.segments[k].enabled = false));
       }
     };
-    tally(dropBank('relays'), 'Mother Transmitter');
+    tally(dropBank('relays'), 'Relay Beacon');
     tally(dropBank('zombies'), 'Cell Lock');
-    const required = ['left orbit', 'Asylum ramp', 'zombie targets', 'Supply Crate', 'Transmitter ramp', 'relay targets', 'right orbit', 'Mother Transmitter', 'Cell Lock'];
+    const required = ['left orbit', 'Asylum ramp', 'zombie targets', 'Supply Crate', 'Transmitter ramp', 'relay targets', 'right orbit', 'Relay Beacon', 'Cell Lock'];
     const missing: string[] = [];
     for (const shot of required) {
       const l = shots.get(`${shot}|left`)?.length ?? 0;

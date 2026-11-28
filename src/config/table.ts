@@ -7,7 +7,7 @@ import type { MaterialName } from './physics.ts';
 //
 // Shot map at the "shot line" (y ~ 4.5 to 5.8), left to right, each lined up with a flipper:
 //   left orbit | Asylum ramp | zombie 5-bank (+ Cell Lock behind) | Supply Crate | Transmitter ramp |
-//   relay 3-bank (+ Mother Transmitter captive ball behind) | right orbit
+//   relay 3-bank (+ Relay Beacon captive ball behind) | right orbit
 
 export type Point = readonly [number, number];
 export type Point3 = readonly [number, number, number];
@@ -119,7 +119,23 @@ export interface CaptiveDef {
   targetY: number;
 }
 
+/** An insert light under the playfield. The rules set each lamp off / on / blinking by id. */
+export interface LampDef {
+  id: string;
+  x: number;
+  y: number;
+  /** Radius (round) or half-length (arrow). */
+  r: number;
+  shape: 'round' | 'arrow';
+  label?: string;
+  color: number;
+  /** Arrow direction in degrees (0 = +x). */
+  angle?: number;
+}
+
 export interface TableDef {
+  id: string;
+  name: string;
   width: number;
   height: number;
   walls: WallDef[];
@@ -132,6 +148,7 @@ export interface TableDef {
   kickbacks: KickbackDef[];
   ramps: RampDef[];
   captives: CaptiveDef[];
+  lamps: LampDef[];
   plunger: { x0: number; x1: number; restY: number };
   /** Ball is in the shooter lane when x > laneX and y < laneTopY. */
   shooterLane: { laneX: number; laneTopY: number };
@@ -206,7 +223,7 @@ const TRANSMITTER_RAMP: RampDef = {
   id: 'transmitter',
   label: 'TRANSMITTER RAMP',
   mouth: { x: 3.0, y: 4.55, dirDeg: 90, width: 0.5, depth: 0.75 },
-  // Up the antenna catwalk, over the Mother Transmitter, back down the right side into the right inlane.
+  // Up the antenna catwalk, over the Relay Beacon, back down the right side into the right inlane.
   path: [
     [3.0, 4.55, 0], [3.0, 5.0, 0.2], [3.02, 5.6, 0.42], [3.08, 6.4, 0.62], [3.25, 7.15, 0.75], [3.65, 7.5, 0.8],
     [4.15, 7.45, 0.8], [4.5, 7.0, 0.76], [4.55, 6.2, 0.66], [4.52, 5.3, 0.5], [4.45, 4.5, 0.34], [4.35, 4.0, 0.18],
@@ -221,7 +238,7 @@ const TRANSMITTER_RAMP: RampDef = {
 // The zombie bank is angled (rising to the left) so a ball landing on its back from above rolls off the right end.
 const ZOMBIES: DropBankDef = { id: 'zombies', label: 'TETHERED', count: 5, a: [1.2, 5.1], b: [2.2, 4.9], depth: 0.06 };
 // The relay bank's back is the enclosed captive funnel, so it can be level.
-// The Mother Transmitter sits right behind the relays: knock the middle relay down to expose it.
+// The Relay Beacon sits right behind the relays: knock the middle relay down to expose it.
 const RELAYS: DropBankDef = { id: 'relays', label: 'CHIP RELAY', count: 3, a: [3.33, 4.95], b: [3.87, 4.95], depth: 0.06 };
 const CAPTIVE_X = 3.6;
 const CAPTIVE_HALF = 0.16; // channel inner half-width: 0.32 for the 0.27 ball
@@ -230,7 +247,16 @@ const CAPTIVE_TOP_Y = 6.3;
 const CAPTIVE_POST_R = 0.05;
 const TOP_GUIDES = [1.45, 2.0, 2.55, 3.1, 3.65];
 
+const AMBER = 0xff9a30;
+const TEAL = 0x30ffe0;
+const RED = 0xff4030;
+const GREEN = 0x80ff60;
+const WHITE = 0xfff4e0;
+const arrow = (id: string, x: number, y: number, angle: number, color = AMBER): LampDef => ({ id, x, y, r: 0.16, shape: 'arrow', color, angle });
+
 export const TABLE: TableDef = {
+  id: 'ravenmoor',
+  name: 'RAVENMOOR SIGNAL',
   width: W,
   height: H,
   walls: [
@@ -271,7 +297,7 @@ export const TABLE: TableDef = {
     { points: [[1.12, ZOMBIES.a[1]], ZOMBIES.a], material: 'guide', look: 'guide' },
     { points: [[3.25, RELAYS.a[1] + 0.03], [RELAYS.a[0], RELAYS.a[1] + 0.03]], material: 'guide', look: 'guide' },
 
-    // Mother Transmitter: captive channel directly behind the relay bank.
+    // Relay Beacon: captive channel directly behind the relay bank.
     // Bar across the captive mouth: play balls cannot squeeze between the mouth posts; the captive ball
     // still protrudes past it to be hit.
     { points: [[CAPTIVE_X - CAPTIVE_HALF, CAPTIVE_MOUTH_Y], [CAPTIVE_X + CAPTIVE_HALF, CAPTIVE_MOUTH_Y]], material: 'post', playOnly: true, look: 'none' },
@@ -336,12 +362,35 @@ export const TABLE: TableDef = {
   ramps: [ASYLUM_RAMP, TRANSMITTER_RAMP],
   captives: [
     {
-      id: 'mother',
-      label: 'MOTHER TRANSMITTER',
+      id: 'beacon',
+      label: 'RELAY BEACON',
       x: CAPTIVE_X,
       restY: CAPTIVE_MOUTH_Y + Math.sqrt((0.135 + CAPTIVE_POST_R) ** 2 - CAPTIVE_HALF ** 2),
       targetY: CAPTIVE_TOP_Y - 0.2,
     },
+  ],
+  lamps: [
+    // Top lanes (skill shot, C-H-I-P), inlanes / outlanes, kickback.
+    ...['C', 'H', 'I', 'P'].map((l, i): LampDef => ({ id: `lane${l}`, x: 1.725 + i * 0.55, y: 8.62, r: 0.11, shape: 'round', label: l, color: AMBER })),
+    { id: 'outlaneL', x: 0.235, y: 2.5, r: 0.09, shape: 'round', color: TEAL },
+    { id: 'inlaneL', x: 0.635, y: 2.55, r: 0.09, shape: 'round', color: TEAL },
+    { id: 'inlaneR', x: mx(0.635), y: 2.55, r: 0.09, shape: 'round', color: TEAL },
+    { id: 'outlaneR', x: mx(0.235), y: 2.5, r: 0.09, shape: 'round', color: TEAL },
+    { id: 'kickback', x: 0.235, y: 1.35, r: 0.1, shape: 'round', label: 'K', color: RED },
+    // S-I-G-N-A-L above the flippers, mission lamps under it.
+    ...['S', 'I', 'G', 'N', 'A', 'L'].map((l, i): LampDef => ({ id: `signal${i}`, x: MIRROR_X + (i - 2.5) * 0.32, y: 3.75, r: 0.13, shape: 'round', label: l, color: AMBER })),
+    ...[1, 2, 3, 4, 5].map((n, i): LampDef => ({ id: `mission${i}`, x: MIRROR_X + (i - 2) * 0.3, y: 3.3, r: 0.1, shape: 'round', label: String(n), color: GREEN })),
+    { id: 'shootAgain', x: MIRROR_X, y: 2.75, r: 0.13, shape: 'round', label: 'SA', color: RED },
+    // Cell Lock lamps behind the zombie bank.
+    ...[0, 1, 2].map((i): LampDef => ({ id: `lock${i}`, x: 1.45 + i * 0.25, y: 5.85, r: 0.08, shape: 'round', color: TEAL })),
+    // Shot arrows in front of each major shot.
+    arrow('arrowOrbitL', 0.36, 5.05, 100),
+    arrow('arrowAsylum', 0.87, 4.25, 90, RED),
+    arrow('arrowZombies', 1.7, 4.62, 90, GREEN),
+    arrow('arrowCrate', 2.5, 4.3, 90, WHITE),
+    arrow('arrowTransmitter', 3.0, 4.25, 90, TEAL),
+    arrow('arrowBeacon', 3.6, 4.62, 90, TEAL),
+    arrow('arrowOrbitR', 4.3, 5.05, 80),
   ],
   plunger: { x0: LANE_WALL + 0.02, x1: RIGHT - 0.02, restY: 0.95 },
   shooterLane: { laneX: LANE_WALL, laneTopY: 8.5 },

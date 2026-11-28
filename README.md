@@ -18,6 +18,7 @@ npm run preview   # serve dist/ on http://localhost:4173
 
 URL flags: `?debug=1` draws the collision geometry over the table and shows FPS, draw calls, sub-steps, ball
 speed, skid/roll state and spin. `?physics=sim` (default) or `?physics=arcade` picks the physics profile.
+`?warden=1` starts a game with all five missions complete (straight to the Warden).
 
 ## Physics profiles
 
@@ -34,6 +35,7 @@ Switch in game with **`F`** or a **tap on the DMD** (the choice is kept in the U
 
 ```bash
 npm run test:physics   # 38 checks x 2 profiles: tunnelling, rolling/spin, flippers, every element, shot map, stuck-ball hunt
+npm run test:rules     # rules engine + Ravenmoor rules: scoring, missions, multiball, Warden, unlock, bots playing full games
 npm run test:shots     # browser smoke test (plunge, flippers, touch, profiles, ramp + targets) + screenshots in shots/
 ```
 

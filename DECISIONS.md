@@ -72,3 +72,17 @@ Choices made where the brief was open, with the reasoning.
     acceleration are both 15% lower in both profiles (Simulation 48 → 40.8 rad/s, 5000 → 4250 rad/s²; Arcade
     42 → 35.7, 4000 → 3400). Measured shot speed off the flipper: Simulation 3.85 → 3.23 m/s average (−16%),
     Arcade 3.38 → 2.88 m/s (−15%). All nine shots stay makeable; the hold coil and return spring are unchanged.
+27. **Rules engine split.** `Game` owns everything a machine does regardless of table (balls, bonus, ball save,
+    tilt, multiball launching, display priority); each table supplies `TableRules`. Both machines share it.
+28. **The captive ball is the Relay Beacon on Ravenmoor**, so the Mother Transmitter is saved for Halcyon Signal
+    Station, the second machine and the source of the broadcast in TETHERED's lore.
+29. **No super skill shot.** The spec's "hold the flipper, then hit the right orbit" cannot happen naturally: a plunged
+    ball rides the arch and comes down the left orbit. The normal skill shot (lit C-H-I-P lane) stays.
+30. **Kickback relights by completing all four inlane/outlane lanes** (the spec's three-letter H-A-L did not fit four
+    lanes).
+31. **The Warden has 150 health** (about a dozen major shots). At 100 he fell to 8 ramp shots in testing, too soft for
+    the final fight of the first machine. Losing every ball ends the fight but keeps him lit at the crate.
+32. **Lamps are one instanced mesh**: ~45 inserts cost a single draw call (labels from an atlas, per-instance colour and
+    brightness), keeping the table at ~59 draw calls.
+33. **Debug URL flags** for playtesting: `?warden=1` starts with all missions complete; `?unlock=1` (4B) unlocks
+    Halcyon. Neither is saved as real progress unless the player actually wins.

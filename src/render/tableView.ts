@@ -5,6 +5,8 @@ import { PHYSICS } from '../config/physics.ts';
 import type { Point, TableDef, WallDef } from '../config/table.ts';
 import type { PinEvent, World } from '../physics/world.ts';
 import { ElementsView } from './elementsView.ts';
+import { LampBank } from './lamps.ts';
+import type { LampMode, Mood } from '../game/game.ts';
 import type { Flipper } from '../physics/flipper.ts';
 
 const MAX_BALLS = 6;
@@ -31,6 +33,13 @@ export class TableView {
   private shake = 0;
   private readonly env: THREE.Texture;
   private readonly elements: ElementsView;
+  private readonly lampBank: LampBank;
+  private readonly moodLights: { teal: THREE.PointLight; amber: THREE.PointLight } = {
+    teal: new THREE.PointLight(0x40fff0, 6, 5, 1.6),
+    amber: new THREE.PointLight(0xff8a2a, 5, 5, 1.6),
+  };
+  private mood: Mood = 'normal';
+  private clock = 0;
   private readonly chrome: THREE.MeshStandardMaterial;
   private readonly captiveMat: THREE.MeshStandardMaterial;
 
@@ -48,9 +57,10 @@ export class TableView {
     scene.add(this.tilt);
 
     this.elements = new ElementsView(this.field, table, world, this.env);
+    this.lampBank = new LampBank(this.field, table.lamps);
     // Polished steel with faint scuffs (roughness map) so you can see the ball roll and spin.
     this.chrome = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 1, roughnessMap: scuffTexture(), envMap: this.env });
-    // The Mother Transmitter's captive ball: dark steel with a teal signal glow.
+    // The Relay Beacon captive ball: dark steel with a teal signal glow.
     this.captiveMat = new THREE.MeshStandardMaterial({ color: 0x3a4a4c, metalness: 1, roughness: 0.25, envMap: this.env, emissive: 0x20ffd8, emissiveIntensity: 0.35 });
     this.buildCabinet(table);
     this.buildWalls(table);
@@ -70,6 +80,17 @@ export class TableView {
   /** Gameplay events drive flashes and animations. */
   onEvent(e: PinEvent): void {
     this.elements.onEvent(e);
+    if (e.type === 'rollover') this.lampBank.pulse(e.id);
+  }
+
+  /** Insert lights, as set by the rules. */
+  setLamps(lamps: ReadonlyMap<string, LampMode>): void {
+    for (const [id, mode] of lamps) this.lampBank.setMode(id, mode);
+  }
+
+  /** Lighting mood: normal, the red Hound Round, Chip Storm, the boss fight. */
+  setMood(mood: Mood): void {
+    this.mood = mood;
   }
 
   /** Cabinet shake from nudges (0..1). */
@@ -100,6 +121,9 @@ export class TableView {
       shadow.visible = !b.held;
     }
     this.elements.sync(world, dt);
+    this.clock += dt;
+    this.lampBank.update(dt, this.clock);
+    this.applyMood();
     world.flippers.forEach((f, i) => {
       const m = this.flippers[i];
       m.position.set(f.px, f.py, 0);
@@ -114,6 +138,15 @@ export class TableView {
     } else {
       this.tilt.position.set(0, 0, 0);
     }
+  }
+
+  private applyMood(): void {
+    const m = MOODS[this.mood];
+    const wave = 1 + m.pulse * Math.sin(this.clock * 9);
+    this.moodLights.teal.color.setHex(m.teal);
+    this.moodLights.amber.color.setHex(m.amber);
+    this.moodLights.teal.intensity = m.tealI * wave;
+    this.moodLights.amber.intensity = m.amberI * wave;
   }
 
   // ---------------------------------------------------------------------------------------------------------
@@ -283,13 +316,19 @@ export class TableView {
     key.position.set(-3, -6, 12);
     this.scene.add(key);
     // Practical glows: teal from the Tesla coils, amber from the lower playfield.
-    const teal = new THREE.PointLight(0x40fff0, 6, 5, 1.6);
+    const { teal, amber } = this.moodLights;
     teal.position.set(2.45, 7.2, 1.2);
-    const amber = new THREE.PointLight(0xff8a2a, 5, 5, 1.6);
     amber.position.set(table.width / 2, 2.4, 1.4);
     this.field.add(teal, amber);
   }
 }
+
+const MOODS: Record<Mood, { teal: number; amber: number; tealI: number; amberI: number; pulse: number }> = {
+  normal: { teal: 0x40fff0, amber: 0xff8a2a, tealI: 6, amberI: 5, pulse: 0 },
+  hounds: { teal: 0xff2010, amber: 0xff3010, tealI: 7, amberI: 6, pulse: 0.35 },
+  storm: { teal: 0x40fff0, amber: 0x40c0ff, tealI: 10, amberI: 7, pulse: 0.25 },
+  boss: { teal: 0xc020ff, amber: 0xff2040, tealI: 9, amberI: 7, pulse: 0.5 },
+};
 
 function polylineBoxes(w: WallDef, thick: number, tall: number, out: THREE.BufferGeometry[]): void {
   const pts: readonly Point[] = w.closed ? [...w.points, w.points[0]] : w.points;

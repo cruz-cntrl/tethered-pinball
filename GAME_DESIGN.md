@@ -57,21 +57,26 @@ No downloaded art or audio files.
 
 ## Rules
 
-- **Skill shot:** plunge into the lit C-H-I-P lane for 250k (super skill: hold the flipper, then hit the right orbit).
+- **Skill shot:** plunge into the lit (cycling) C-H-I-P lane for 500k. Flippers change lanes; C-H-I-P = bonus X up to 6X.
 - **Missions** (lit by spelling SIGNAL with ramps and orbits, then started at the Supply Crate):
   1. *Hold the Barricade:* clear the drop targets twice in 30 s.
   2. *Hound Round:* red table lighting; hit orbits and spinner, every hit adds a hound kill.
   3. *Power Restoration:* hit both ramps 3× to restore power (the table lights up section by section).
-  4. *Dead Air:* hit captive ball → saucer → captive ball, dialling the frequency on the DMD.
+  4. *Dead Air:* hit the Relay Beacon → saucer → Relay Beacon, dialling the frequency on the DMD.
   5. *Rewirer:* hit 4 different shots in a combo chain within 20 s.
-- **Wizard mode, The Warden:** after all 5 missions. 2-ball fight; the Warden's health bar shows on the DMD; every
-  major shot deals damage. Defeating him awards the "Signal Cut" ending and a huge bonus.
+- **Wizard mode, The Warden:** after all 5 missions. 2-ball fight, 150 health on a DMD bar; every major shot deals
+  damage. Defeating him awards "SIGNAL CUT" (25M) and **unlocks Halcyon Signal Station** (saved on the device).
 - **Chip Storm multiball:** 3 locks → 3 balls. Ramps = Jackpot (escalating), captive ball = Super Jackpot.
-- **Ball save:** 10 s after plunge (Normal). Multiball adds its own save. Kickback lit by H-A-L.
+- **Ball save:** 10 s from the first switch of each ball. Multiball adds its own save. Kickback relit by all 4 inlane/outlane lanes.
 - **Extra balls:** at the 2nd mission complete and the first Chip Storm Super Jackpot. One at a time, max 1 banked.
 - **Combos:** consecutive major shots within 3 s. Playfield multiplier 2×–5× (lit by combos, 30 s timer).
 - **End-of-ball bonus:** counted on the DMD (targets, bumpers, missions) × the bonus multiplier.
 - **Nudge / tilt:** 2 warnings, then tilt (ball lost, no bonus).
+
+## Second machine: Halcyon Signal Station (unlocked by defeating the Warden)
+
+The source of the broadcast: the Halcyon Signal Corps transmitter complex. A new layout with its own signature toys,
+missions and final boss, **the Mother Transmitter**. Built in Phase 4C/4D.
 
 ## Controls
 

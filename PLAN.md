@@ -38,12 +38,23 @@ Status key: ☐ to do · ◐ in progress · ☑ done. ⛓ = dependency, ⚠ = bl
 - ☐ Lighting, bloom, insert light-show controller, camera framing for portrait + desktop
 - ☐ Quality tiers + auto-drop
 
-## Phase 4: DMD + rules engine ⛓ Phase 2
-- ☐ Replace the Phase 2 house rules in `main.ts` (auto bank reset, kickback re-arm, DMD ticker)
-- ☐ 128×32 DMD renderer, font, animation system
-- ☐ Scoring, skill shot, combos, multipliers, bonus count
-- ☐ Missions 1–5, Chip Storm multiball, jackpots, ball save, extra balls, tilt
-- ☐ Warden wizard mode
+## Phase 4: Rules + second machine ⛓ Phase 2
+### 4A: Rules engine + Ravenmoor rules · ☑ complete
+- ☑ Table-agnostic Game engine: 3 balls, scoring, playfield multiplier, end-of-ball bonus × bonus multiplier,
+  ball save, extra balls, tilt (2 warnings), auto-launch for multiball and ball saves, game over, best score
+- ☑ Saved progress (localStorage with in-memory fallback): best scores, Warden defeated
+- ☑ Ravenmoor rules: skill shot, C-H-I-P lane change → bonus X, SIGNAL → 5 missions at the Supply Crate,
+  Chip Storm 3-ball multiball (jackpots, super jackpot), combos → playfield X, kickback relight, extra balls
+- ☑ Wizard mode: The Warden (2-ball, 150 HP); defeat → "SIGNAL CUT" + Halcyon Signal Station unlocked
+- ☑ Lamps (one instanced draw call), lighting moods, DMD score / HUD / bar
+- ☑ Rules tests (`npm run test:rules`, gates deploys) incl. bots playing full games with real physics
+### 4B: Machine select + unlock ⛓ 4A
+- ☐ Machine-select screen; Halcyon cabinet locked (flickering) until the Warden is defeated
+### 4C: Halcyon Signal Station table ⛓ 4A
+- ☐ New layout and signature toys, shot map + stuck-ball tests, rendering
+### 4D: Halcyon rules + Mother Transmitter ⛓ 4C
+- ☐ Missions, multiball, the Mother Transmitter final boss
+- ☐ Remaining from the original Phase 4 list: 128×32 bitmap DMD font + animations (moved to Phase 6 polish)
 
 ## Phase 5: Audio (SFX only) ⛓ Phase 2
 - ☐ OfflineAudioContext SFX bank, ball-roll loop, iOS audio unlock, phone-speaker mix check

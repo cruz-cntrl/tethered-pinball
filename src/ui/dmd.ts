@@ -25,8 +25,9 @@ export class Dmd {
     this.out = this.canvas.getContext('2d')!;
   }
 
-  show(line1: string, line2 = ''): void {
-    const key = `${line1}\n${line2}`;
+  show(line1: string, line2 = '', bar?: number): void {
+    const barPx = bar === undefined ? -1 : Math.round(Math.max(0, Math.min(1, bar)) * (COLS - 8));
+    const key = `${line1}\n${line2}\n${barPx}`;
     if (key === this.current) return;
     this.current = key;
     const s = this.src;
@@ -35,8 +36,19 @@ export class Dmd {
     s.fillStyle = '#fff';
     s.textAlign = 'center';
     s.textBaseline = 'middle';
-    if (line2) {
-      s.font = 'bold 11px monospace';
+    if (barPx >= 0) {
+      // Text on top, a bar along the bottom (boss health, mission timer).
+      s.font = 'bold 10px monospace';
+      s.fillText(line1, COLS / 2, 7, COLS - 4);
+      s.font = '8px monospace';
+      s.fillText(line2, COLS / 2, 18, COLS - 4);
+      s.fillStyle = '#555';
+      s.fillRect(4, 26, COLS - 8, 4);
+      s.fillStyle = '#fff';
+      s.fillRect(4, 26, barPx, 4);
+    } else if (line2) {
+      // Scores (digits and commas) get the big font.
+      s.font = /^[\d,]+$/.test(line1) ? 'bold 14px monospace' : 'bold 11px monospace';
       s.fillText(line1, COLS / 2, 10, COLS - 4);
       s.font = '8px monospace';
       s.fillText(line2, COLS / 2, 24, COLS - 4);
