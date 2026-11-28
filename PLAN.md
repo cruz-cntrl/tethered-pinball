@@ -48,12 +48,17 @@ Status key: ☐ to do · ◐ in progress · ☑ done. ⛓ = dependency, ⚠ = bl
 - ☑ Wizard mode: The Warden (2-ball, 150 HP); defeat → "SIGNAL CUT" + Halcyon Signal Station unlocked
 - ☑ Lamps (one instanced draw call), lighting moods, DMD score / HUD / bar
 - ☑ Rules tests (`npm run test:rules`, gates deploys) incl. bots playing full games with real physics
-### 4B: Machine select + unlock ⛓ 4A
-- ☐ Machine-select screen; Halcyon cabinet locked (flickering) until the Warden is defeated
-### 4C: Halcyon Signal Station table ⛓ 4A
-- ☐ New layout and signature toys, shot map + stuck-ball tests, rendering
-### 4D: Halcyon rules + Mother Transmitter ⛓ 4C
-- ☐ Missions, multiball, the Mother Transmitter final boss
+### 4B: Machine select + unlock ⛓ 4A · ☑ complete
+- ☑ Machine-select screen; Halcyon cabinet locked ("SIGNAL LOST", flickering) until the Warden is defeated
+- ☑ Pause menu on a DMD tap (resume, physics profile, restart, machines); `?table=`, `?unlock=1`
+### 4C: Halcyon Signal Station table ⛓ 4A · ☑ complete
+- ☑ Shared lower third; new upper playfield: Radar Dish (spinning disc), Signal Magnet, upper flipper,
+  Generator subway, Antenna ramp, FUSE bank, Array stand-ups, Control Room, capacitor bumpers, A-M-P lanes
+- ☑ Physics suite runs every generic check on both machines + Halcyon toy checks, shot map, stuck-ball hunt
+### 4D: Halcyon rules + Mother Transmitter ⛓ 4C · ☑ complete
+- ☑ Keypad code (Array), Relay Pylon missions (Hold the Line / Static Storm / Magnet Lock), Generator power →
+  Overload multiball, combos, kickback, extra balls
+- ☑ Final boss: the Mother Transmitter (2-ball, 200 HP, signal pulses grab the ball); defeat is saved
 - ☐ Remaining from the original Phase 4 list: 128×32 bitmap DMD font + animations (moved to Phase 6 polish)
 
 ## Phase 5: Audio (SFX only) ⛓ Phase 2

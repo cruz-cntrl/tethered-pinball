@@ -8,7 +8,9 @@ import { DebugOverlay } from './render/debug.ts';
 import { Input } from './input/input.ts';
 import { Dmd } from './ui/dmd.ts';
 import { Game } from './game/game.ts';
-import { MACHINES, machineById } from './tables/index.ts';
+import { MACHINES, machineById, type Machine } from './tables/index.ts';
+import { loadProgress } from './game/progress.ts';
+import { PauseMenu, showMachineSelect } from './ui/menus.ts';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.get('debug') === '1';
@@ -20,145 +22,180 @@ const requested = params.get('physics');
 applyProfile(isProfileName(requested) ? requested : 'sim');
 const PROFILE_TEXT = `${PROFILE_LABEL[activeProfile]} PHYSICS`;
 
-/** Reload with the other profile (the table is rebuilt from the new numbers). */
-function toggleProfile(): void {
+/** Reload with changed URL parameters (null removes one). The table is rebuilt from scratch. */
+function navigate(changes: Record<string, string | null>): void {
   const next = new URLSearchParams(location.search);
-  next.set('physics', activeProfile === 'sim' ? 'arcade' : 'sim');
+  for (const [k, v] of Object.entries(changes)) {
+    if (v === null) next.delete(k);
+    else next.set(k, v);
+  }
   location.search = next.toString();
 }
 
+function toggleProfile(): void {
+  navigate({ physics: activeProfile === 'sim' ? 'arcade' : 'sim' });
+}
+
 const app = document.getElementById('app')!;
-const dmd = new Dmd(app);
-dmd.canvas.title = 'Tap to switch between simulation and arcade physics';
-dmd.canvas.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  toggleProfile();
-});
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
-app.appendChild(renderer.domElement);
-
-const machine = machineById(params.get('table')) ?? MACHINES[0];
-const TABLE = machine.def;
-const world = new World(TABLE);
-const view = new TableView(renderer, TABLE, world);
-const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
-const debug = DEBUG ? new DebugOverlay(view.field, world) : null;
-const game = new Game(world, machine.createRules(params));
-
-const plungerHint = document.createElement('div');
-plungerHint.className = 'plunger-hint';
-plungerHint.innerHTML = '<span>PULL</span><b>▼</b>';
-app.appendChild(plungerHint);
-
-const pauseOverlay = document.createElement('div');
-pauseOverlay.className = 'pause';
-pauseOverlay.textContent = 'PAUSED';
-app.appendChild(pauseOverlay);
-
-let paused = false;
-
-world.onEvent = (e: PinEvent) => {
-  view.onEvent(e);
-  game.onEvent(e);
-};
-game.start();
-game.message(machine.name, PROFILE_TEXT, 2.2, 1);
-
-function ballOnPlunger(): boolean {
-  return world.playBalls.some((b) => world.isInShooterLane(b) && b.y < TABLE.plunger.restY + 0.6);
+// Which machine? ?table=<id> plays it if it is unlocked (?unlock=1 unlocks everything for testing, without
+// saving); otherwise show the machine-select screen.
+const progress = loadProgress();
+const unlockAll = params.get('unlock') === '1';
+const canPlay = (m: Machine): boolean => unlockAll || m.isUnlocked(progress);
+const chosen = machineById(params.get('table'));
+if (chosen && canPlay(chosen)) {
+  boot(chosen);
+} else {
+  showMachineSelect(
+    app,
+    MACHINES.map((m) => ({ machine: m, unlocked: canPlay(m), best: progress.best[m.id] ?? 0 })),
+    (m) => navigate({ table: m.id }),
+  );
 }
 
-function setPaused(p: boolean): void {
-  paused = p;
-  pauseOverlay.classList.toggle('show', p);
-}
+function boot(machine: Machine): void {
+  const dmd = new Dmd(app);
+  dmd.canvas.title = 'Tap for the menu';
 
-const input = new Input(renderer.domElement, {
-  isPlungerArmed: ballOnPlunger,
-  onPlungerDrag: (pull) => {
-    world.plunger.pullTarget = pull;
-  },
-  onPlungerRelease: () => world.plunger.release(),
-  onPlungerTap: () => world.plunger.autoLaunch(),
-  onNudge: (dir) => {
-    if (paused || game.state !== 'play') return;
-    if (world.nudge(dir)) {
-      view.kick(0.8);
-      game.nudged();
-    }
-  },
-  onPause: () => setPaused(!paused),
-  onToggleProfile: toggleProfile,
-});
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) setPaused(true);
-});
-pauseOverlay.addEventListener('pointerdown', () => setPaused(false));
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  app.appendChild(renderer.domElement);
 
-// Start a new game from GAME OVER: any tap on the table, or Space / Enter.
-renderer.domElement.addEventListener('pointerdown', () => {
-  if (game.state === 'gameover' && !paused) game.start();
-});
-addEventListener('keydown', (e) => {
-  if ((e.code === 'Space' || e.code === 'Enter') && game.state === 'gameover' && !paused) game.start();
-});
+  const TABLE = machine.def;
+  const world = new World(TABLE);
+  const view = new TableView(renderer, TABLE, world);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+  const debug = DEBUG ? new DebugOverlay(view.field, world) : null;
+  const game = new Game(world, machine.createRules(params));
 
-function resize(): void {
-  const w = innerWidth;
-  const h = innerHeight;
-  renderer.setSize(w, h);
-  const portrait = h > w;
-  const dmdBottom = dmd.canvas.getBoundingClientRect().bottom;
-  fitCamera(camera, view.framePoints, portrait ? 22 : 34, w, h, { top: dmdBottom + 6, bottom: 6, side: 6 });
-}
-addEventListener('resize', resize);
-resize();
-// The DMD's size settles after layout; refit once more.
-requestAnimationFrame(resize);
+  const plungerHint = document.createElement('div');
+  plungerHint.className = 'plunger-hint';
+  plungerHint.innerHTML = '<span>PULL</span><b>▼</b>';
+  app.appendChild(plungerHint);
 
-let last = performance.now();
-let acc = 0;
-renderer.setAnimationLoop((now) => {
-  const frameDt = Math.min(0.1, (now - last) / 1000);
-  last = now;
+  let paused = false;
+  const menu = new PauseMenu(app, PROFILE_LABEL[activeProfile], {
+    resume: () => setPaused(false),
+    restart: () => {
+      game.start();
+      setPaused(false);
+    },
+    toggleProfile,
+    machines: () => navigate({ table: null }),
+  });
+  // 'click', not 'pointerdown': otherwise the same tap's click lands on the menu backdrop and closes it at once.
+  dmd.canvas.addEventListener('click', () => setPaused(true));
 
-  if (!paused) {
-    const left = input.left && game.flippersEnabled;
-    const right = input.right && game.flippersEnabled;
-    if (left && !world.leftFlipper.pressed) game.rules.flipperPressed?.(game, 'left');
-    if (right && !world.rightFlipper.pressed) game.rules.flipperPressed?.(game, 'right');
-    world.leftFlipper.pressed = left;
-    world.rightFlipper.pressed = right;
-    world.plunger.pulling = input.plungerKey && game.state === 'play';
+  world.onEvent = (e: PinEvent) => {
+    view.onEvent(e);
+    game.onEvent(e);
+  };
+  game.start();
+  game.message(machine.name, PROFILE_TEXT, 2.2, 1);
 
-    acc += frameDt;
-    let steps = 0;
-    while (acc >= DT && steps < MAX_STEPS_PER_FRAME) {
-      world.step(DT);
-      acc -= DT;
-      steps++;
-    }
-    if (steps === MAX_STEPS_PER_FRAME) acc = 0; // device too slow: drop time rather than spiral
-
-    world.removeInactive();
-    game.update(frameDt);
+  function ballOnPlunger(): boolean {
+    return world.playBalls.some((b) => world.isInShooterLane(b) && b.y < TABLE.plunger.restY + 0.6);
   }
 
-  plungerHint.classList.toggle('show', ballOnPlunger() && !paused && game.state === 'play');
-  const frame = game.display();
-  dmd.show(frame.line1, frame.line2, frame.bar);
-  view.setLamps(game.lamps);
-  view.setMood(game.mood);
+  function setPaused(p: boolean): void {
+    paused = p;
+    menu.open = p;
+  }
 
-  view.sync(world, frameDt);
-  renderer.render(view.scene, camera);
-  debug?.update(world, frameDt, renderer);
-});
+  const input = new Input(renderer.domElement, {
+    isPlungerArmed: ballOnPlunger,
+    onPlungerDrag: (pull) => {
+      world.plunger.pullTarget = pull;
+    },
+    onPlungerRelease: () => world.plunger.release(),
+    onPlungerTap: () => world.plunger.autoLaunch(),
+    onNudge: (dir) => {
+      if (paused || game.state !== 'play') return;
+      if (world.nudge(dir)) {
+        view.kick(0.8);
+        game.nudged();
+      }
+    },
+    onPause: () => setPaused(!paused),
+    onToggleProfile: toggleProfile,
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) setPaused(true);
+  });
 
-// Expose for automated tests (Playwright).
-(window as unknown as { __pinball: unknown }).__pinball = { world, input, view, renderer, game, profile: activeProfile };
+  // Start a new game from GAME OVER: any tap on the table, or Space / Enter.
+  renderer.domElement.addEventListener('pointerdown', () => {
+    if (game.state === 'gameover' && !paused) game.start();
+  });
+  addEventListener('keydown', (e) => {
+    if ((e.code === 'Space' || e.code === 'Enter') && game.state === 'gameover' && !paused) game.start();
+  });
+
+  function resize(): void {
+    const w = innerWidth;
+    const h = innerHeight;
+    renderer.setSize(w, h);
+    const portrait = h > w;
+    const dmdBottom = dmd.canvas.getBoundingClientRect().bottom;
+    fitCamera(camera, view.framePoints, portrait ? 22 : 34, w, h, { top: dmdBottom + 6, bottom: 6, side: 6 });
+  }
+  addEventListener('resize', resize);
+  resize();
+  // The DMD's size settles after layout; refit once more.
+  requestAnimationFrame(resize);
+
+  let last = performance.now();
+  let acc = 0;
+  renderer.setAnimationLoop((now) => {
+    const frameDt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+
+    if (!paused) {
+      const left = input.left && game.flippersEnabled;
+      const right = input.right && game.flippersEnabled;
+      if (left && !world.leftFlipper.pressed) game.rules.flipperPressed?.(game, 'left');
+      if (right && !world.rightFlipper.pressed) game.rules.flipperPressed?.(game, 'right');
+      // Upper flippers share their side's button.
+      for (const f of world.flippersOn('left')) f.pressed = left;
+      for (const f of world.flippersOn('right')) f.pressed = right;
+      world.plunger.pulling = input.plungerKey && game.state === 'play';
+
+      acc += frameDt;
+      let steps = 0;
+      while (acc >= DT && steps < MAX_STEPS_PER_FRAME) {
+        world.step(DT);
+        acc -= DT;
+        steps++;
+      }
+      if (steps === MAX_STEPS_PER_FRAME) acc = 0; // device too slow: drop time rather than spiral
+
+      world.removeInactive();
+      game.update(frameDt);
+    }
+
+    plungerHint.classList.toggle('show', ballOnPlunger() && !paused && game.state === 'play');
+    const frame = game.display();
+    dmd.show(frame.line1, frame.line2, frame.bar);
+    view.setLamps(game.lamps);
+    view.setMood(game.mood);
+
+    view.sync(world, frameDt);
+    renderer.render(view.scene, camera);
+    debug?.update(world, frameDt, renderer);
+  });
+
+  // Expose for automated tests (Playwright).
+  (window as unknown as { __pinball: unknown }).__pinball = {
+    world,
+    input,
+    view,
+    renderer,
+    game,
+    machine: machine.id,
+    profile: activeProfile,
+  };
+}

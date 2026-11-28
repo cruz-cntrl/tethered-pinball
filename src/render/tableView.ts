@@ -156,7 +156,7 @@ export class TableView {
     const H = table.height;
     const playfield = new THREE.Mesh(
       new THREE.BoxGeometry(W, H + 1, 0.12),
-      new THREE.MeshStandardMaterial({ map: playfieldTexture(W, H + 1), roughness: 0.5, metalness: 0 }),
+      new THREE.MeshStandardMaterial({ map: playfieldTexture(W, H + 1, table.id), roughness: 0.5, metalness: 0 }),
     );
     playfield.position.set(W / 2, (H - 1) / 2, -0.06);
     this.field.add(playfield);
@@ -213,6 +213,12 @@ export class TableView {
       } else if (w.look === 'slingFace') {
         // White rubber band across the kicking face.
         polylineBoxes(w, 0.05, 0.2, bands);
+      } else if (w.look === 'standup') {
+        // Stand-up target: a lit plate on a short post; flashes when struck.
+        const shape = new THREE.Shape(w.points.map(([x, y]) => new THREE.Vector2(x, y)));
+        const mat = new THREE.MeshStandardMaterial({ color: 0x0c3a36, emissive: 0x30ffe0, emissiveIntensity: 0.45, roughness: 0.4 });
+        this.field.add(new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.26, bevelEnabled: false }), mat));
+        this.elements.addFlash(w.switchId ?? '', mat, 3.5);
       } else if (w.look === 'sling') {
         const shape = new THREE.Shape(w.points.map(([x, y]) => new THREE.Vector2(x, y)));
         rubbers.push(new THREE.ExtrudeGeometry(shape, { depth: 0.24, bevelEnabled: false }));
@@ -349,14 +355,15 @@ function polylineBoxes(w: WallDef, thick: number, tall: number, out: THREE.Buffe
   }
 }
 
-function playfieldTexture(w: number, h: number): THREE.CanvasTexture {
+function playfieldTexture(w: number, h: number, tableId: string): THREE.CanvasTexture {
   const ppu = 96;
   const c = document.createElement('canvas');
   c.width = Math.round(w * ppu);
   c.height = Math.round(h * ppu);
   const g = c.getContext('2d')!;
   const grad = g.createRadialGradient(c.width / 2, c.height * 0.45, 40, c.width / 2, c.height * 0.5, c.height * 0.6);
-  grad.addColorStop(0, '#1d2428');
+  // Ravenmoor: cold asylum steel. Halcyon: the station's violet signal glow.
+  grad.addColorStop(0, tableId === 'halcyon' ? '#221a30' : '#1d2428');
   grad.addColorStop(1, '#0c0f11');
   g.fillStyle = grad;
   g.fillRect(0, 0, c.width, c.height);

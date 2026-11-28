@@ -30,6 +30,8 @@ export class DebugOverlay {
     for (const k of world.table.kickbacks) circle(sens, k.x, k.y, k.r, z);
     for (const sp of world.table.spinners) sens.push(sp.a[0], sp.a[1], z, sp.b[0], sp.b[1], z);
     for (const r of world.ramps) sens.push(r.mouthAx, r.mouthAy, z, r.mouthBx, r.mouthBy, z);
+    for (const d of world.discs) circle(sens, d.def.x, d.def.y, d.def.r, z, 48);
+    for (const m of world.magnets) circle(sens, m.def.x, m.def.y, m.def.r, z, 36);
     const sgeo = new THREE.BufferGeometry();
     sgeo.setAttribute('position', new THREE.Float32BufferAttribute(sens, 3));
     const sensors = new THREE.LineSegments(sgeo, new THREE.LineBasicMaterial({ color: 0xffe040, depthTest: false, transparent: true }));

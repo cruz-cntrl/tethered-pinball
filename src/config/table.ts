@@ -25,8 +25,10 @@ export interface WallDef {
   tag?: string;
   /** Slingshot kicking face. */
   kick?: boolean;
+  /** Stand-up target switch: hits on this wall report a 'standup' event with this id. */
+  switchId?: string;
   /** How the renderer draws it. */
-  look: 'rail' | 'guide' | 'sling' | 'slingFace' | 'gate' | 'deflector' | 'rampBox' | 'none';
+  look: 'rail' | 'guide' | 'sling' | 'slingFace' | 'gate' | 'deflector' | 'rampBox' | 'standup' | 'none';
 }
 
 export interface PostDef {
@@ -85,6 +87,26 @@ export interface HoleDef {
   ejectDeg: number;
   ejectSpeed: number;
   holdTime: number;
+  /** Subway: the ball travels under the playfield and is kicked out here instead. */
+  subwayTo?: { x: number; y: number; dirDeg: number; speed: number };
+}
+
+/** A spinning disc set into the playfield: its moving surface drags the ball through friction. */
+export interface DiscDef {
+  id: string;
+  x: number;
+  y: number;
+  r: number;
+  /** Default spin, rad/s (counter-clockwise positive). Rules may change it. */
+  omega: number;
+}
+
+/** An electromagnet under the playfield; rules switch it on to grab and hold a ball. */
+export interface MagnetDef {
+  id: string;
+  x: number;
+  y: number;
+  r: number;
 }
 
 export interface KickbackDef {
@@ -148,6 +170,8 @@ export interface TableDef {
   kickbacks: KickbackDef[];
   ramps: RampDef[];
   captives: CaptiveDef[];
+  discs?: DiscDef[];
+  magnets?: MagnetDef[];
   lamps: LampDef[];
   plunger: { x0: number; x1: number; restY: number };
   /** Ball is in the shooter lane when x > laneX and y < laneTopY. */
@@ -254,12 +278,11 @@ const GREEN = 0x80ff60;
 const WHITE = 0xfff4e0;
 const arrow = (id: string, x: number, y: number, angle: number, color = AMBER): LampDef => ({ id, x, y, r: 0.16, shape: 'arrow', color, angle });
 
-export const TABLE: TableDef = {
-  id: 'ravenmoor',
-  name: 'RAVENMOOR SIGNAL',
-  width: W,
-  height: H,
-  walls: [
+/**
+ * The lower playfield and cabinet shared by every machine (as real machines from one maker share their lower
+ * third): rails and arch, shooter lane and gate, inlane guides, slingshots, orbit exit curves.
+ */
+export const LOWER_WALLS: WallDef[] = [
     // Outer cabinet rails: left wall, the top arch, right wall.
     {
       points: [[LEFT, 0], [LEFT, 8.2], ...ellipseArc(2.6, 8.2, 2.55, 2.2, Math.PI, 0, 48).slice(1), [RIGHT, 0.3]],
@@ -286,6 +309,41 @@ export const TABLE: TableDef = {
     // Orbit exit curves at the foot of each side wall.
     { points: ORBIT_CURVE, closed: true, material: 'rail', tag: 'orbitCurveL', look: 'deflector' },
     { points: mirror(ORBIT_CURVE), closed: true, material: 'rail', tag: 'orbitCurveR', look: 'deflector' },
+];
+
+/** Inlane/outlane divider caps. */
+export const LOWER_POSTS: PostDef[] = [
+  { x: 0.42, y: 3.35, r: 0.06, material: 'post', look: 'post' },
+  { x: 2 * MIRROR_X - 0.42, y: 3.35, r: 0.06, material: 'post', look: 'post' },
+];
+
+/** Inlane and outlane switches. */
+export const LOWER_ROLLOVERS: RolloverDef[] = [
+  { id: 'outlaneL', x: 0.235, y: 2.75, r: 0.12 },
+  { id: 'inlaneL', x: 0.635, y: 2.75, r: 0.12 },
+  { id: 'inlaneR', x: 2 * MIRROR_X - 0.635, y: 2.75, r: 0.12 },
+  { id: 'outlaneR', x: 2 * MIRROR_X - 0.235, y: 2.75, r: 0.12 },
+];
+
+export const CABINET = {
+  width: W,
+  height: H,
+  flippers: [
+    { side: 'left', x: 1.505, y: 1.6 },
+    { side: 'right', x: 2 * MIRROR_X - 1.505, y: 1.6 },
+  ] as FlipperDef[],
+  plunger: { x0: LANE_WALL + 0.02, x1: RIGHT - 0.02, restY: 0.95 },
+  shooterLane: { laneX: LANE_WALL, laneTopY: 8.5 },
+  ballStart: [(LANE_WALL + RIGHT) / 2, 0.95 + 0.135 + 0.002] as Point,
+};
+
+export const TABLE: TableDef = {
+  id: 'ravenmoor',
+  name: 'RAVENMOOR SIGNAL',
+  width: W,
+  height: H,
+  walls: [
+    ...LOWER_WALLS,
 
     // Ramp entrance boxes.
     { points: rampBox(ASYLUM_RAMP), material: 'guide', tag: 'rampBox', look: 'rampBox' },
@@ -397,4 +455,4 @@ export const TABLE: TableDef = {
   ballStart: [(LANE_WALL + RIGHT) / 2, 0.95 + 0.135 + 0.002],
 };
 
-export { MIRROR_X };
+export { MIRROR_X, LEFT, RIGHT, LANE_WALL, mx, mirror, ellipseArc };

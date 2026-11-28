@@ -1,4 +1,4 @@
-import type { DropBankDef, HoleDef, KickbackDef, Point3, RampDef, SpinnerDef } from '../config/table.ts';
+import type { DiscDef, DropBankDef, HoleDef, KickbackDef, MagnetDef, Point3, RampDef, SpinnerDef } from '../config/table.ts';
 import type { Ball } from './world.ts';
 
 /** One drop target. Its collision segments are disabled while it is down. */
@@ -74,6 +74,25 @@ export class Hole {
   constructor(def: HoleDef) {
     this.def = def;
     this.holdFor = def.holdTime;
+  }
+}
+
+export class Disc {
+  readonly def: DiscDef;
+  omega: number;
+  angle = 0;
+  constructor(def: DiscDef) {
+    this.def = def;
+    this.omega = def.omega;
+  }
+}
+
+export class Magnet {
+  readonly def: MagnetDef;
+  /** Rules switch it on to grab; off releases. */
+  active = false;
+  constructor(def: MagnetDef) {
+    this.def = def;
   }
 }
 

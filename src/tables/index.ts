@@ -3,6 +3,8 @@ import type { TableDef } from '../config/table.ts';
 import type { TableRules } from '../game/game.ts';
 import type { Progress } from '../game/progress.ts';
 import { RavenmoorRules } from '../rules/ravenmoor.ts';
+import { HALCYON } from '../config/halcyon.ts';
+import { HalcyonRules } from '../rules/halcyon.ts';
 
 /** A playable machine: its table geometry, its rules, and whether the player has unlocked it. */
 export interface Machine {
@@ -26,6 +28,15 @@ export const MACHINES: Machine[] = [
     createRules: (params) => new RavenmoorRules({ wardenReady: params.get('warden') === '1' }),
     isUnlocked: () => true,
     lockText: '',
+  },
+  {
+    id: 'halcyon',
+    name: 'HALCYON SIGNAL STATION',
+    tagline: 'The transmitter that started it all. Cut the signal at its source.',
+    def: HALCYON,
+    createRules: (params) => new HalcyonRules({ motherReady: params.get('mother') === '1' }),
+    isUnlocked: (p) => p.wardenDefeated,
+    lockText: 'DEFEAT THE WARDEN TO UNLOCK',
   },
 ];
 

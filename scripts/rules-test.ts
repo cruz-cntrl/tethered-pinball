@@ -5,6 +5,7 @@ import { Game } from '../src/game/game.ts';
 import { loadProgress, type KeyValueStore } from '../src/game/progress.ts';
 import { World, type PinEvent, type PinEventType } from '../src/physics/world.ts';
 import { RavenmoorRules } from '../src/rules/ravenmoor.ts';
+import { HalcyonRules } from '../src/rules/halcyon.ts';
 import { MACHINES } from '../src/tables/index.ts';
 
 const DT = 1 / PHYSICS.hz;
@@ -19,18 +20,25 @@ function memStore(): KeyValueStore {
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) };
 }
 
-interface Rig {
+interface Rig<R = RavenmoorRules> {
   w: World;
   g: Game;
-  r: RavenmoorRules;
+  r: R;
   store: KeyValueStore;
 }
 
 function rig(tableId = 'ravenmoor', opts: { wardenReady?: boolean } = {}): Rig {
+  return makeRig(tableId, new RavenmoorRules(opts));
+}
+
+function halcyonRig(opts: { motherReady?: boolean } = {}): Rig<HalcyonRules> {
+  return makeRig('halcyon', new HalcyonRules(opts));
+}
+
+function makeRig<R extends RavenmoorRules | HalcyonRules>(tableId: string, r: R): Rig<R> {
   applyProfile('sim');
   const machine = MACHINES.find((m) => m.id === tableId)!;
   const w = new World(machine.def);
-  const r = new RavenmoorRules(opts);
   const store = memStore();
   const g = new Game(w, r, { store });
   w.onEvent = (e) => g.onEvent(e);
@@ -50,11 +58,11 @@ function ev(g: Game, type: PinEventType, id: string, extra: Partial<PinEvent> = 
 }
 
 /** Advance game time (and physics) by `s` seconds. */
-function tick(rg: Rig, s: number, flip = false): void {
+function tick(rg: Rig<RavenmoorRules | HalcyonRules>, s: number, flip = false): void {
   for (let t = 0; t < s; t += DT) {
     if (flip) {
-      rg.w.leftFlipper.pressed = rg.g.flippersEnabled && Math.sin(rg.g.time * 7) > 0.2;
-      rg.w.rightFlipper.pressed = rg.g.flippersEnabled && Math.cos(rg.g.time * 6) > 0.2;
+      for (const f of rg.w.flippersOn('left')) f.pressed = rg.g.flippersEnabled && Math.sin(rg.g.time * 7) > 0.2;
+      for (const f of rg.w.flippersOn('right')) f.pressed = rg.g.flippersEnabled && Math.cos(rg.g.time * 6) > 0.2;
     }
     rg.w.step(DT);
     rg.w.removeInactive();
@@ -198,15 +206,66 @@ function drainAll(g: Game): void {
   check('tilt after repeated nudges', rg.g.tilted && !rg.g.flippersEnabled && rg.g.score === s, `warnings ${rg.g.tiltWarnings}, tilted ${rg.g.tilted}`);
 }
 
-// 11. Bots play complete games with real physics: games must end cleanly, balls never get lost track of.
+// 12. Halcyon: Array stand-ups decode the keypad (4 lit = 1 digit).
 {
+  const rg = halcyonRig();
+  for (let d = 0; d < 4; d++) for (let i = 0; i < 4; i++) ev(rg.g, 'standup', `array${i}`);
+  check('Halcyon: Array decodes 4 digits', rg.r.digits === 4, `digits ${rg.r.digits}`);
+}
+
+// 13. Halcyon: sweeping both orbits lights a pylon; the Control Room starts it; its goal secures it.
+{
+  const rg = halcyonRig();
+  const up = () => ({ ball: Object.assign(rg.w.playBalls[0], { vy: 5 }) });
+  ev(rg.g, 'rollover', 'orbitL', up());
+  ev(rg.g, 'rollover', 'orbitR', up());
+  const lit = rg.r.pylonLit;
+  ev(rg.g, 'holeEnter', 'control');
+  const started = rg.r.pylon?.def.id === 'north' && rg.w.discs[0].omega > 15;
+  for (let i = 0; i < 3; i++) ev(rg.g, 'ramp', 'antenna');
+  check('Halcyon: orbits -> pylon -> secured', lit && started && rg.r.pylonsDone.has('north'), `lit ${lit}, started (dish fast) ${started}, done ${[...rg.r.pylonsDone]}`);
+}
+
+// 14. Halcyon: three FUSE banks power the Generator; the scoop then starts Overload (2 balls).
+{
+  const rg = halcyonRig();
+  for (let i = 0; i < 3; i++) ev(rg.g, 'bankDown', 'fuses');
+  ev(rg.g, 'holeEnter', 'generator');
+  const on = !!rg.r.overload;
+  tick(rg, 4);
+  const before = rg.g.score;
+  ev(rg.g, 'ramp', 'antenna');
+  check('Halcyon: Overload multiball + jackpot', on && rg.w.playBalls.length === 2 && rg.g.score - before >= 900_000, `overload ${on}, balls ${rg.w.playBalls.length}, ramp worth ${rg.g.score - before}`);
+}
+
+// 15. Halcyon: the Mother Transmitter: 2-ball fight, signal pulses switch the magnet on, defeat is saved.
+{
+  const rg = halcyonRig({ motherReady: true });
+  ev(rg.g, 'holeEnter', 'control');
+  const fighting = !!rg.r.mother;
+  rg.g.grantBallSave(999); // nobody is flipping: keep the balls coming back while we wait for the pulse
+  tick(rg, 21);
+  const pulsed = rg.w.magnets[0].active;
+  let shots = 0;
+  while (rg.r.mother && shots < 60) {
+    ev(rg.g, 'ramp', 'antenna');
+    shots++;
+  }
+  const saved = loadProgress(rg.store).motherDestroyed;
+  check('Halcyon: Mother Transmitter fight + pulse', fighting && pulsed, `fight ${fighting}, magnet pulse at 21 s ${pulsed}`);
+  check('Halcyon: Mother destroyed + saved', !rg.r.mother && saved, `${shots} ramp shots, saved ${saved}`);
+}
+
+// 11. Bots play complete games with real physics on both machines: games must end cleanly, balls never get
+//     lost track of.
+for (const machineId of ['ravenmoor', 'halcyon']) {
   let games = 0;
   let totalScore = 0;
   let maxSim = 0;
   let stuckGames = 0;
   const events = new Map<string, number>();
   for (let seed = 0; seed < 6; seed++) {
-    const rg = rig();
+    const rg: Rig<RavenmoorRules | HalcyonRules> = machineId === 'ravenmoor' ? rig() : halcyonRig();
     const prev = rg.w.onEvent!;
     rg.w.onEvent = (e) => {
       prev(e);
@@ -228,7 +287,7 @@ function drainAll(g: Game): void {
     maxSim = Math.max(maxSim, t);
   }
   const top = [...events.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${v}`).join(', ');
-  check('bots finish games cleanly', games === 6 && stuckGames === 0, `${games}/6 games over, avg score ${Math.round(totalScore / 6).toLocaleString('en-US')}, longest ${maxSim.toFixed(0)} s`);
+  check(`${machineId}: bots finish games cleanly`, games === 6 && stuckGames === 0, `${games}/6 games over, avg score ${Math.round(totalScore / 6).toLocaleString('en-US')}, longest ${maxSim.toFixed(0)} s`);
   console.log(`        busiest events: ${top}`);
 }
 

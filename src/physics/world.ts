@@ -2,7 +2,7 @@ import { ELEMENTS, MATERIALS, NUDGE, PHYSICS, PLUNGER, FLIPPER, type Material } 
 import type { TableDef } from '../config/table.ts';
 import { Flipper } from './flipper.ts';
 import { Plunger } from './plunger.ts';
-import { DropTarget, Hole, Kickback, RampTrack, Spinner } from './elements.ts';
+import { Disc, DropTarget, Hole, Kickback, Magnet, RampTrack, Spinner } from './elements.ts';
 
 /** A static line segment collider (walls are polylines of these). */
 export interface Segment {
@@ -26,6 +26,8 @@ export interface Segment {
   target: DropTarget | null;
   /** Ignored by captive balls. */
   playOnly: boolean;
+  /** Stand-up target switch id ('' when not a switch). */
+  switchId: string;
 }
 
 /** A static circular post (or pop bumper when kick is set). */
@@ -102,6 +104,7 @@ export type PinEventType =
   | 'captive'
   | 'kickback'
   | 'ballSearch'
+  | 'standup'
   | 'drain';
 
 /** Gameplay events (scoring, lights and sound hang off these). */
@@ -139,6 +142,8 @@ export class World {
   readonly holes: Hole[];
   readonly kickbacks: Kickback[];
   readonly ramps: RampTrack[];
+  readonly discs: Disc[];
+  readonly magnets: Magnet[];
   readonly R = PHYSICS.ballRadius;
   readonly gravityY: number;
   readonly normalG: number;
@@ -155,6 +160,8 @@ export class World {
   private nextBallId = 1;
   private nudgeCooldown = 0;
   private readonly pendingReset = new Map<DropTarget, number>();
+  /** Debounce for stand-up switches. */
+  private readonly switchTimes = new Map<string, number>();
   // Uniform grid broad-phase over static colliders: per cell, indices into segments / posts.
   private readonly cols: number;
   private readonly rows: number;
@@ -169,7 +176,7 @@ export class World {
     for (const w of table.walls) {
       const pts = w.closed ? [...w.points, w.points[0]] : w.points;
       for (let i = 0; i + 1 < pts.length; i++) {
-        this.addSegment(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], MATERIALS[w.material], !!w.oneWay, w.tag ?? 'wall', !!w.kick, null, !!w.playOnly);
+        this.addSegment(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], MATERIALS[w.material], !!w.oneWay, w.tag ?? 'wall', !!w.kick, null, !!w.playOnly, w.switchId ?? '');
       }
     }
     for (const bank of table.dropBanks) {
@@ -192,6 +199,8 @@ export class World {
     this.holes = table.holes.map((h) => new Hole(h));
     this.kickbacks = table.kickbacks.map((k) => new Kickback(k));
     this.ramps = table.ramps.map((r) => new RampTrack(r));
+    this.discs = (table.discs ?? []).map((d) => new Disc(d));
+    this.magnets = (table.magnets ?? []).map((m) => new Magnet(m));
     for (const c of table.captives) {
       const b = this.addBall(c.x, c.restY);
       b.captive = true;
@@ -209,6 +218,11 @@ export class World {
       const r = p.r + pad;
       this.forCells(p.x - r, p.y - r, p.x + r, p.y + r, (c) => this.cellPosts[c].push(i));
     });
+  }
+
+  /** Every flipper on one side (the upper flipper shares its side's button). */
+  flippersOn(side: 'left' | 'right'): Flipper[] {
+    return this.flippers.filter((f) => f.side === side);
   }
 
   get leftFlipper(): Flipper {
@@ -278,6 +292,7 @@ export class World {
     this.updateSpinners(dt);
     this.updateResets(dt);
     for (const k of this.kickbacks) k.firedAgo += dt;
+    for (const d of this.discs) d.angle += d.omega * dt;
 
     // Pick the sub-step count from the fastest relative motion this step could contain.
     let fastest = 0;
@@ -383,11 +398,44 @@ export class World {
 
     b.vy += this.gravityY * h;
 
+    // Magnets pull toward their centre, harder near it, with damping so a caught ball settles and is held.
+    for (const m of this.magnets) {
+      if (!m.active) continue;
+      const dx = m.def.x - b.x;
+      const dy = m.def.y - b.y;
+      const d = Math.hypot(dx, dy);
+      if (d > m.def.r) continue;
+      // Strongest just outside the core, fading linearly to zero at the centre (like a real coil's field), so a
+      // caught ball settles instead of chattering across the middle.
+      const core = 0.12;
+      const pull = ELEMENTS.magnetPull * (1 + 2 * (1 - d / m.def.r)) * Math.min(1, d / core);
+      const damp = Math.max(0, 1 - ELEMENTS.magnetDamping * h);
+      if (d > 1e-6) {
+        b.vx += (dx / d) * pull * h;
+        b.vy += (dy / d) * pull * h;
+      }
+      b.vx *= damp;
+      b.vy *= damp;
+      b.wx *= damp;
+      b.wy *= damp;
+    }
+
+    // A spinning disc moves the surface under the ball: slip is measured against that moving surface.
+    let surfX = 0;
+    let surfY = 0;
+    for (const disc of this.discs) {
+      const rx = b.x - disc.def.x;
+      const ry = b.y - disc.def.y;
+      if (rx * rx + ry * ry > disc.def.r * disc.def.r) continue;
+      surfX = -disc.omega * ry;
+      surfY = disc.omega * rx;
+    }
+
     // Playfield contact. The contact patch slips at u = v + w x (-R z). Friction (capped by mu * N) pushes u
     // toward zero; on a sphere an impulse J changes u by 7/2 J, so J = -2/7 u removes the slip exactly. This
     // one rule gives skid-then-roll after hits and the 5/7 g sin(slope) acceleration of a rolling ball.
-    const ux = b.vx - R * b.wy;
-    const uy = b.vy + R * b.wx;
+    const ux = b.vx - R * b.wy - surfX;
+    const uy = b.vy + R * b.wx - surfY;
     const u = Math.hypot(ux, uy);
     if (u > 1e-9) {
       const maxJ = PHYSICS.playfieldFriction * this.normalG * h;
@@ -500,6 +548,12 @@ export class World {
         this.emit('sling', s.tag, b, impact);
       } else if (s.target && impact > ELEMENTS.dropMin && nx * s.target.fx + ny * s.target.fy > FRONT_HIT) {
         this.knockDown(s.target, b, impact);
+      } else if (s.switchId && impact > ELEMENTS.standupMin) {
+        const last = this.switchTimes.get(s.switchId) ?? -1;
+        if (this.time - last > 0.25) {
+          this.switchTimes.set(s.switchId, this.time);
+          this.emit('standup', s.switchId, b, impact);
+        }
       }
     }
 
@@ -827,10 +881,17 @@ export class World {
       if (!b) continue;
       hole.timer += dt;
       if (hole.timer < hole.holdFor) continue;
-      const a = (hole.def.ejectDeg * Math.PI) / 180;
+      const sub = hole.def.subwayTo;
+      const a = ((sub ? sub.dirDeg : hole.def.ejectDeg) * Math.PI) / 180;
+      const speed = sub ? sub.speed : hole.def.ejectSpeed;
       b.held = null;
-      b.vx = Math.cos(a) * hole.def.ejectSpeed;
-      b.vy = Math.sin(a) * hole.def.ejectSpeed;
+      if (sub) {
+        // Through the subway: out at the far end.
+        b.x = sub.x;
+        b.y = sub.y;
+      }
+      b.vx = Math.cos(a) * speed;
+      b.vy = Math.sin(a) * speed;
       // The kicker strikes the ball: it leaves skidding, with no roll yet.
       b.wx = b.wy = b.wz = 0;
       hole.held = null;
@@ -867,12 +928,12 @@ export class World {
 
   // ---------------------------------------------------------------------------------------------------------
 
-  private addSegment(ax: number, ay: number, bx: number, by: number, mat: Material, oneWay: boolean, tag: string, kick: boolean, target: DropTarget | null, playOnly = false): void {
+  private addSegment(ax: number, ay: number, bx: number, by: number, mat: Material, oneWay: boolean, tag: string, kick: boolean, target: DropTarget | null, playOnly = false, switchId = ''): void {
     const dx = bx - ax;
     const dy = by - ay;
     const len = Math.hypot(dx, dy);
     if (len < 1e-6) return;
-    this.segments.push({ ax, ay, bx, by, dx, dy, len2: len * len, nx: -dy / len, ny: dx / len, mat, oneWay, tag, enabled: true, kick, target, playOnly });
+    this.segments.push({ ax, ay, bx, by, dx, dy, len2: len * len, nx: -dy / len, ny: dx / len, mat, oneWay, tag, enabled: true, kick, target, playOnly, switchId });
   }
 
   private forCells(x0: number, y0: number, x1: number, y1: number, fn: (cell: number) => void): void {

@@ -1,6 +1,6 @@
 # TETHERED PINBALL
 
-A 3D pinball table set in the **TETHERED** universe. 1944, Ravenmoor Asylum, the Halcyon Signal Corps broadcast
+Two 3D pinball machines set in the **TETHERED** universe. 1944: the Halcyon Signal Corps broadcast
 has corrupted and every ball is a recovered control chip. Built for **iPhone Safari (portrait)** and desktop
 browsers with **Vite + TypeScript + three.js**. All geometry, textures, DMD art and sound are generated in code.
 
@@ -19,6 +19,17 @@ npm run preview   # serve dist/ on http://localhost:4173
 URL flags: `?debug=1` draws the collision geometry over the table and shows FPS, draw calls, sub-steps, ball
 speed, skid/roll state and spin. `?physics=sim` (default) or `?physics=arcade` picks the physics profile.
 `?warden=1` starts a game with all five missions complete (straight to the Warden).
+`?table=ravenmoor|halcyon` skips the machine-select screen; `?unlock=1` previews Halcyon without saving an unlock;
+`?mother=1` starts Halcyon with the Mother Transmitter ready.
+
+## Machines
+
+| Machine | Unlock | Final boss |
+|---|---|---|
+| **Ravenmoor Signal** | Always open | The Warden |
+| **Halcyon Signal Station** | Defeat the Warden (saved on the device) | The Mother Transmitter |
+
+Tap the DMD (score display) for the menu: resume, physics profile, restart, back to the machines.
 
 ## Physics profiles
 
@@ -29,7 +40,7 @@ speed, skid/roll state and spin. `?physics=sim` (default) or `?physics=arcade` p
 | Rubber | Deadens on hard hits | Livelier, near-constant bounce |
 | Flippers | Light; a hard shot knocks a raised flipper down | Stiff, hold firm |
 
-Switch in game with **`F`** or a **tap on the DMD** (the choice is kept in the URL).
+Switch in game with **`F`** or **DMD → menu → PHYSICS** (the choice is kept in the URL).
 
 ## Tests
 
@@ -59,5 +70,5 @@ The site is then served at `https://cruz-cntrl.github.io/tethered-pinball/`.
 | Flippers | Tap left / right half | `Z` / `M` (or Shift, ← →) |
 | Plunger | Drag down on the right edge and release (tap = auto-launch) | Hold and release `Space` |
 | Nudge | Two-finger swipe up | `X` / `.` / `↑` |
-| Pause | — (auto-pauses when hidden) | `Esc` / `P` |
-| Physics profile | Tap the DMD | `F` |
+| Menu / pause | Tap the DMD | `Esc` / `P` |
+| Physics profile | Menu → PHYSICS | `F` |

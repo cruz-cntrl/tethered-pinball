@@ -18,7 +18,9 @@ async function page(name, viewport, query = '') {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await p.goto(base + query);
+  // Every play test goes straight to a machine; the select screen has its own test below.
+  const q = query.includes('table=') ? query : `${query ? query + '&' : '?'}table=ravenmoor`;
+  await p.goto(base + q);
   await p.waitForFunction(() => window.__pinball?.world?.balls?.length > 0);
   await p.waitForTimeout(600);
   return { p, ctx, errors, name };
@@ -70,17 +72,20 @@ function report(name, ok, detail) {
   await s.ctx.close();
 }
 
-// Physics profiles: simulation by default; tapping the DMD switches to arcade (and the URL remembers it).
+// Physics profiles: simulation by default; the DMD opens the menu, whose PHYSICS button switches to arcade.
 {
   const s = await page('profile', { width: 393, height: 852 });
   const before = await s.p.evaluate(() => window.__pinball.profile);
   await s.p.touchscreen.tap(196, 50);
+  await s.p.waitForSelector('.pause.show');
+  await s.p.screenshot({ path: 'shots/phone-menu.png' });
+  await s.p.click('button[data-act="profile"]');
   await s.p.waitForURL(/physics=arcade/);
   await s.p.waitForFunction(() => window.__pinball?.world?.balls?.length > 0);
   const after = await s.p.evaluate(() => window.__pinball.profile);
   await s.p.waitForTimeout(2500);
   await s.p.screenshot({ path: 'shots/phone-arcade.png' });
-  report('default is simulation; DMD tap -> arcade', before === 'sim' && after === 'arcade', `${before} -> ${after}`);
+  report('DMD tap -> menu -> arcade physics', before === 'sim' && after === 'arcade', `${before} -> ${after}`);
   report('profile: no console errors', s.errors.length === 0, s.errors.join(' | ') || 'clean');
   await s.ctx.close();
 }
@@ -107,6 +112,43 @@ function report(name, ok, detail) {
   report('ramp + drop target work in game', result.includes('ramp') && result.includes('drop'), result.join(', '));
   report('elements: no console errors', s.errors.length === 0, s.errors.join(' | ') || 'clean');
   await s.ctx.close();
+}
+
+// Machine select: Halcyon is locked until the Warden falls; ?unlock=1 opens it; a saved victory unlocks it for real.
+{
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, hasTouch: true });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await p.goto(base);
+  await p.waitForSelector('.select');
+  const locked = await p.$eval('.cabinet-halcyon', (b) => b.disabled);
+  await p.screenshot({ path: 'shots/phone-select-locked.png' });
+  await p.click('.cabinet-ravenmoor');
+  await p.waitForFunction(() => window.__pinball?.machine === 'ravenmoor');
+  report('select: Halcyon locked, Ravenmoor plays', locked, `halcyon disabled ${locked}`);
+
+  // A real save (the Warden defeated) unlocks Halcyon.
+  await p.evaluate(() => localStorage.setItem('tethered-pinball:progress:v1', JSON.stringify({ wardenDefeated: true, best: { ravenmoor: 12345678 } })));
+  await p.goto(base);
+  await p.waitForSelector('.select');
+  const open = await p.$eval('.cabinet-halcyon', (b) => !b.disabled);
+  await p.screenshot({ path: 'shots/phone-select-unlocked.png' });
+  await p.click('.cabinet-halcyon');
+  await p.waitForFunction(() => window.__pinball?.machine === 'halcyon' && window.__pinball.world.balls.length > 0);
+  await p.keyboard.down('Space');
+  await p.waitForTimeout(1100);
+  await p.keyboard.up('Space');
+  await p.waitForTimeout(900);
+  await p.screenshot({ path: 'shots/phone-halcyon.png' });
+  const toys = await p.evaluate(() => {
+    const w = window.__pinball.world;
+    return { discs: w.discs.length, magnets: w.magnets.length, flippers: w.flippers.length };
+  });
+  report('saved Warden victory unlocks Halcyon', open && toys.discs === 1 && toys.magnets === 1 && toys.flippers === 3, JSON.stringify(toys));
+  report('select + Halcyon: no console errors', errors.length === 0, errors.join(' | ') || 'clean');
+  await ctx.close();
 }
 
 // Desktop and debug views.

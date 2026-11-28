@@ -86,3 +86,21 @@ Choices made where the brief was open, with the reasoning.
     brightness), keeping the table at ~59 draw calls.
 33. **Debug URL flags** for playtesting: `?warden=1` starts with all missions complete; `?unlock=1` (4B) unlocks
     Halcyon. Neither is saved as real progress unless the player actually wins.
+34. **Halcyon shares Ravenmoor's cabinet and lower third** (flippers, slings, inlanes, shooter lane), as real machines
+    from one maker do. Everything above the slings is new, so the two machines play differently while the
+    flipper feel the player has learned carries over.
+35. **The Radar Dish uses the existing friction model**: the ball's slip is measured against the disc's moving
+    surface, so a rolling ball takes on about 2/7 of the surface speed (0.1 units of drift crossing it at
+    9 rad/s), with no special-case code. Rules spin it up to 22 rad/s in modes and the boss fight.
+36. **The Signal Magnet's pull fades to zero at its core**, like a real coil's field. A constant-strength pull made a
+    caught ball chatter across the centre and never settle.
+37. **Subways teleport after the hold**: the Generator scoop holds the ball 0.8 s, then it appears at the upper
+    flipper rolling onto it (tested: the upper flipper then reaches the Array on 8 to 9 flip timings).
+38. **Upper flippers share their side's button**, as on real machines.
+39. **Machine select gates on saved progress**; `?unlock=1` previews Halcyon without saving anything, so testing never
+    fakes a real unlock.
+40. **The DMD opens the pause menu** (resume, physics, restart, machines). Phones have no Esc key, and the menu is
+    the one control that must never be hit by accident while flipping (the DMD sits above the playfield).
+    It opens on `click`, not `pointerdown`: otherwise the same tap's click landed on the new backdrop and closed it.
+41. **Halcyon's stuck-ball pocket** between the Antenna ramp box and the FUSE bank was sealed with a sloping roof
+    (found by the stuck-ball hunt).

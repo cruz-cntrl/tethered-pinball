@@ -133,6 +133,11 @@ export const ELEMENTS = {
   /** Ball search: a free ball that has not moved for this long (away from the flippers and plunger) makes the
    *  machine fire its coils, as real machines do. */
   ballSearchAfter: 3,
+  /** Magnet: pull toward the centre (units/s^2 at the rim, rising inward) and damping while held (1/s). */
+  magnetPull: 60,
+  magnetDamping: 12,
+  /** Stand-up targets: slowest hit that registers. */
+  standupMin: 0.8,
 };
 
 // ---------------------------------------------------------------------------------------------------------

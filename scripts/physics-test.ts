@@ -3,6 +3,7 @@
 // Every check runs under both physics profiles (sim and arcade).
 import { PHYSICS, PROFILE_LABEL, activeProfile, applyProfile, type ProfileName } from '../src/config/physics.ts';
 import { TABLE, type TableDef } from '../src/config/table.ts';
+import { HALCYON } from '../src/config/halcyon.ts';
 import { World, segmentsCross, type Ball, type PinEvent } from '../src/physics/world.ts';
 import type { Flipper } from '../src/physics/flipper.ts';
 
@@ -64,8 +65,11 @@ function isCradled(w: World, b: Ball, f: Flipper): boolean {
 }
 
 /** A ball fed down the inlane onto a held flipper, settled. */
+/** The table the suite is currently testing. */
+let CURRENT: TableDef = TABLE;
+
 function cradled(side: 'left' | 'right'): { w: World; b: Ball; f: Flipper } {
-  const w = new World(TABLE);
+  const w = new World(CURRENT);
   const f = side === 'left' ? w.leftFlipper : w.rightFlipper;
   f.pressed = true;
   const x = side === 'left' ? 0.64 : 2 * 2.435 - 0.64;
@@ -76,6 +80,7 @@ function cradled(side: 'left' | 'right'): { w: World; b: Ball; f: Flipper } {
 
 
 function suite(): void {
+  const TABLE = CURRENT;
   // 1. Tunnelling: thousands of max-speed shots with random flipping. The ball centre must never cross a solid
   //    wall and never sink deep into a flipper.
   {
@@ -372,7 +377,7 @@ function suite(): void {
   // E1. Pop bumper: a ball rolling gently into a Tesla coil is fired away faster than it arrived.
   {
     const w = new World(TABLE);
-    const post = w.posts.find((p) => p.tag === 'bumper3')!;
+    const post = w.posts.find((p) => p.kick)!;
     const b = w.addBall(post.x, post.y - post.r - w.R - 0.2, 0, 2);
     const e = until(w, 0.5, (x) => x.type === 'bumper');
     run(w, 0.01);
@@ -390,28 +395,38 @@ function suite(): void {
 
   // E3. Drop targets: a front hit knocks one down; a hit from behind does not; a dropped target lets balls through.
   {
+    const bankId = TABLE.dropBanks[0].id;
     const w = new World(TABLE);
-    const t = w.bankTargets('zombies')[2];
-    const b = w.addBall(t.x, t.y - 0.6, 0, 8);
+    const t = w.bankTargets(bankId)[1];
+    const b = w.addBall(t.x + t.fx * 0.6, t.y + t.fy * 0.6, -t.fx * 8, -t.fy * 8);
     const front = until(w, 0.5, (x) => x.type === 'drop');
     const w2 = new World(TABLE);
-    const t2 = w2.bankTargets('zombies')[2];
-    w2.addBall(t2.x, t2.y + t2.depth + 0.5, 0, -8);
+    const t2 = w2.bankTargets(bankId)[1];
+    w2.addBall(t2.x - t2.fx * (t2.depth + 0.5), t2.y - t2.fy * (t2.depth + 0.5), t2.fx * 8, t2.fy * 8);
     const back = until(w2, 0.5, (x) => x.type === 'drop');
     run(w, 0.4);
     check('drop target: front hit drops it', !!front && t.down && !back, `front ${front ? front.id : 'none'}, from behind ${back ? 'DROPPED (wrong)' : 'stays up'}`);
     void b;
-    // Two neighbours down leave a ball-sized gap; a ball fired at it goes through.
-    const nb = w.bankTargets('zombies')[3];
-    w.addBall(nb.x - nb.fx * 0.6, nb.y - nb.fy * 0.6, -nb.fx * 8, -nb.fy * 8);
-    until(w, 0.5, (x) => x.type === 'drop' && x.id === 'zombies:3');
-    const gx = (t.x + nb.x) / 2;
-    const gy = (t.y + nb.y) / 2;
-    const thru = w.addBall(gx - t.fx * 0.6, gy - t.fy * 0.6, -t.fx * 8, -t.fy * 8);
-    run(w, 0.3);
-    check('dropped targets let the ball through', thru.y > gy + 0.3, `ball reached y ${thru.y.toFixed(2)} (gap at ${gy.toFixed(2)})`);
+    // Two neighbours down leave a ball-sized gap; a ball fired at it goes through (clean table, no stray balls).
+    {
+      const wg = new World(TABLE);
+      const [ta, tb] = [wg.bankTargets(bankId)[1], wg.bankTargets(bankId)[2]];
+      for (const x of [ta, tb]) {
+        x.down = true;
+        x.segments.forEach((k) => (wg.segments[k].enabled = false));
+      }
+      const gx = (ta.x + tb.x) / 2;
+      const gy = (ta.y + tb.y) / 2;
+      const thru = wg.addBall(gx + ta.fx * 0.6, gy + ta.fy * 0.6, -ta.fx * 8, -ta.fy * 8);
+      let maxIn = -1;
+      run(wg, 0.3, () => {
+        maxIn = Math.max(maxIn, -((thru.x - gx) * ta.fx + (thru.y - gy) * ta.fy));
+      });
+      check('dropped targets let the ball through', maxIn > 0.3, `ball got ${maxIn.toFixed(2)} past the gap`);
+    }
+    void b;
     // Bank reset waits for a ball sitting in the way.
-    for (const x of w.bankTargets('zombies')) {
+    for (const x of w.bankTargets(bankId)) {
       if (!x.down) {
         const bb = w.addBall(x.x, x.y - 0.5, 0, 9);
         void bb;
@@ -420,17 +435,17 @@ function suite(): void {
     const all = until(w, 1.5, (x) => x.type === 'bankDown');
     for (const x of w.playBalls) x.active = false; // table quiet, so nothing re-drops a target
     w.removeInactive();
-    w.resetBank('zombies');
+    w.resetBank(bankId);
     run(w, 0.2);
-    const up = w.bankTargets('zombies').every((x) => !x.down);
+    const up = w.bankTargets(bankId).every((x) => !x.down);
     check('bank goes down and resets', !!all && up, `${all ? 'bank down event' : 'no bank event'}, reset ${up ? 'complete' : 'pending'}`);
     // A ball resting where a target rises: the reset waits, then pops the target up and shoves the ball clear.
     const w3 = new World(TABLE);
-    const t3 = w3.bankTargets('zombies')[1];
+    const t3 = w3.bankTargets(bankId)[1];
     t3.down = true;
     t3.segments.forEach((k) => (w3.segments[k].enabled = false));
     const sitter = w3.addBall(t3.x, t3.y);
-    w3.resetBank('zombies');
+    w3.resetBank(bankId);
     let poppedAt = -1;
     run(w3, 2, (tt) => {
       if (poppedAt < 0 && !t3.down) poppedAt = tt;
@@ -490,9 +505,9 @@ function suite(): void {
     check(`${hole.id} ${hole.kind}: catch, hold, eject`, !!caught && !!ejected && away && !skim, `held ${held.toFixed(2)} s, ejected ${away ? 'clear' : 'NOT clear'}; 3 m/s ball ${skim ? 'CAUGHT (wrong)' : 'skims over'}`);
   }
 
-  // E6. Relay Beacon: with the relays down, a shot through the funnel drives the captive ball to its
+  // E6. Relay Beacon (Ravenmoor): with the relays down, a shot through the funnel drives the captive ball to its
   //     target; across 300 random hits the captive ball never leaves its channel.
-  {
+  if (TABLE.id === 'ravenmoor') {
     const rand = rng(77);
     let hits = 0;
     let escaped = 0;
@@ -529,13 +544,77 @@ function suite(): void {
   // E8. Kickback: an armed kickback returns an outlane ball to play.
   {
     const w = new World(TABLE);
-    const b = w.addBall(0.235, 2.4, 0, -1);
+    const kx = TABLE.kickbacks[0].x;
+    const b = w.addBall(kx, 2.4, 0, -1);
     const k = until(w, 2, (x) => x.type === 'kickback');
     let peak = 0;
+    let out = false;
     run(w, 1.5, () => {
       peak = Math.max(peak, b.y);
+      if (b.y > 2.5 && Math.abs(b.x - kx) > 0.35) out = true; // back over the divider, out of the outlane
     });
-    check('kickback saves the outlane', !!k && peak > 3.6 && b.active, `peak y ${peak.toFixed(2)}, ball ${b.active ? 'still in play' : 'drained'}`);
+    check('kickback saves the outlane', !!k && peak > 3.6 && out, `peak y ${peak.toFixed(2)}, ball ${out ? 'returned to play' : 'still in the outlane'}`);
+  }
+
+  // H. Halcyon Signal Station toys.
+  if (TABLE.id === 'halcyon') {
+    // H1. Radar Dish: a ball rolled across the spinning dish is dragged sideways; a stopped dish lets it run true.
+    const across = (omega: number): number => {
+      const w = new World(TABLE);
+      w.discs[0].omega = omega;
+      const d = TABLE.discs![0];
+      const b = w.addBall(d.x + 0.25, d.y - d.r - 0.15, 0, 4.5);
+      run(w, 0.35);
+      return b.x - (d.x + 0.25);
+    };
+    const still = across(0);
+    const spun = across(TABLE.discs![0].omega);
+    check('Radar Dish drags the ball', Math.abs(spun - still) > 0.05, `sideways drift ${still.toFixed(3)} stopped vs ${spun.toFixed(3)} spinning`);
+
+    // H2. Signal Magnet: switched on, it catches a passing ball and holds it; switched off, it lets go.
+    {
+      const w = new World(TABLE);
+      const m = w.magnets[0];
+      m.active = true;
+      const b = w.addBall(m.def.x + 0.2, m.def.y - 0.35, -1, 2.5);
+      run(w, 2.5);
+      const held = Math.hypot(b.x - m.def.x, b.y - m.def.y) < 0.08 && b.speed < 0.2;
+      m.active = false;
+      run(w, 1);
+      const released = Math.hypot(b.x - m.def.x, b.y - m.def.y) > 0.3;
+      check('Signal Magnet catches, holds, releases', held && released, `held ${held}, released ${released}`);
+    }
+
+    // H3. Generator subway: the scoop sends the ball under the playfield onto the upper flipper.
+    // H4. From there the upper flipper can hit the Array stand-ups.
+    {
+      const hole = TABLE.holes.find((h) => h.id === 'generator')!;
+      const delivered = (): { w: World; b: Ball; ok: boolean } => {
+        const w = new World(TABLE);
+        const b = w.addBall(hole.x, hole.y - 0.5, 0, 4);
+        until(w, 1, (x) => x.type === 'holeEnter');
+        until(w, 2, (x) => x.type === 'holeEject');
+        const up = w.flippers[2];
+        let touched = false;
+        run(w, 1.2, () => {
+          if (w.flipperGap(b, up) < 0.01) touched = true;
+        });
+        return { w, b, ok: touched };
+      };
+      check('Generator subway feeds the upper flipper', delivered().ok, 'ball lands on the upper flipper');
+      let hits = 0;
+      for (let ms = 0; ms <= 900; ms += 10) {
+        const w = new World(TABLE);
+        w.addBall(hole.x, hole.y - 0.5, 0, 4);
+        until(w, 1, (x) => x.type === 'holeEnter');
+        until(w, 2, (x) => x.type === 'holeEject');
+        const up = w.flippers[2];
+        run(w, ms / 1000);
+        up.pressed = true;
+        if (until(w, 2, (x) => x.type === 'standup', (t) => { if (t > 0.3) up.pressed = false; })) hits++;
+      }
+      check('upper flipper hits the Array', hits >= 3, `${hits} flip timings hit an Array target`);
+    }
   }
 
   // E9. Shot map: from a cradle on each flipper, drop and re-flip at every timing; record what each flip hits
@@ -544,11 +623,11 @@ function suite(): void {
     const majors = (e: PinEvent): string | null => {
       if (e.type === 'rollover' && e.id === 'orbitL' && e.ball && e.ball.vy > 0) return 'left orbit';
       if (e.type === 'rollover' && e.id === 'orbitR' && e.ball && e.ball.vy > 0) return 'right orbit';
-      if (e.type === 'rampEnter') return e.id === 'asylum' ? 'Asylum ramp' : 'Transmitter ramp';
-      if (e.type === 'drop') return e.id.startsWith('zombies') ? 'zombie targets' : 'relay targets';
-      if (e.type === 'holeEnter' && e.id === 'crate') return 'Supply Crate';
-      if (e.type === 'holeEnter' && e.id === 'lock') return 'Cell Lock';
+      if (e.type === 'rampEnter') return ({ asylum: 'Asylum ramp', transmitter: 'Transmitter ramp', antenna: 'Antenna ramp' } as Record<string, string>)[e.id] ?? e.id;
+      if (e.type === 'drop') return ({ zombies: 'zombie targets', relays: 'relay targets', fuses: 'FUSE targets' } as Record<string, string>)[e.id.split(':')[0]];
+      if (e.type === 'holeEnter') return ({ crate: 'Supply Crate', lock: 'Cell Lock', generator: 'Generator', control: 'Control Room' } as Record<string, string>)[e.id];
       if (e.type === 'captive') return 'Relay Beacon';
+      if (e.type === 'standup') return 'Array';
       return null;
     };
     const shots = new Map<string, string[]>();
@@ -579,9 +658,14 @@ function suite(): void {
         t.segments.forEach((k) => (w.segments[k].enabled = false));
       }
     };
-    tally(dropBank('relays'), 'Relay Beacon');
-    tally(dropBank('zombies'), 'Cell Lock');
-    const required = ['left orbit', 'Asylum ramp', 'zombie targets', 'Supply Crate', 'Transmitter ramp', 'relay targets', 'right orbit', 'Relay Beacon', 'Cell Lock'];
+    let required: string[];
+    if (TABLE.id === 'ravenmoor') {
+      tally(dropBank('relays'), 'Relay Beacon');
+      tally(dropBank('zombies'), 'Cell Lock');
+      required = ['left orbit', 'Asylum ramp', 'zombie targets', 'Supply Crate', 'Transmitter ramp', 'relay targets', 'right orbit', 'Relay Beacon', 'Cell Lock'];
+    } else {
+      required = ['left orbit', 'Generator', 'Antenna ramp', 'FUSE targets', 'Control Room', 'right orbit'];
+    }
     const missing: string[] = [];
     for (const shot of required) {
       const l = shots.get(`${shot}|left`)?.length ?? 0;
@@ -614,12 +698,12 @@ function suite(): void {
       while (w.playBalls.length < 3) {
         const x = 0.8 + rand() * 3.3;
         const y = 6 + rand() * 3;
-        if (x > 3.3 && x < 3.95 && y < 6.6) continue; // inside the sealed captive channel
+        if (TABLE.id === 'ravenmoor' && x > 3.3 && x < 3.95 && y < 6.6) continue; // inside the sealed captive channel
         w.addBall(x, y, (rand() - 0.5) * 20, (rand() - 0.5) * 20);
       }
       run(w, 3, (t) => {
-        w.leftFlipper.pressed = Math.sin(t * 7 + round * 1.3) > 0.2;
-        w.rightFlipper.pressed = Math.cos(t * 6 + round * 0.7) > 0.2;
+        for (const f of w.flippersOn('left')) f.pressed = Math.sin(t * 7 + round * 1.3) > 0.2;
+        for (const f of w.flippersOn('right')) f.pressed = Math.cos(t * 6 + round * 0.7) > 0.2;
         while (resets.length) w.resetBank(resets.pop()!);
         for (const b of w.playBalls) {
           if (!w.isStranded(b)) {
@@ -641,8 +725,11 @@ function suite(): void {
 
 for (const profile of ['sim', 'arcade'] as ProfileName[]) {
   applyProfile(profile);
-  console.log(`\n=== ${PROFILE_LABEL[profile]} physics ===`);
-  suite();
+  for (const table of [TABLE, HALCYON]) {
+    CURRENT = table;
+    console.log(`\n=== ${table.name} · ${PROFILE_LABEL[profile]} physics ===`);
+    suite();
+  }
 }
 
 console.log(failures === 0 ? '\nAll physics checks passed.' : `\n${failures} physics check(s) failed.`);

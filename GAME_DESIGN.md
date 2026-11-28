@@ -75,8 +75,32 @@ No downloaded art or audio files.
 
 ## Second machine: Halcyon Signal Station (unlocked by defeating the Warden)
 
-The source of the broadcast: the Halcyon Signal Corps transmitter complex. A new layout with its own signature toys,
-missions and final boss, **the Mother Transmitter**. Built in Phase 4C/4D.
+The source of the broadcast: the Halcyon Signal Corps transmitter complex. Same cabinet and lower third as
+Ravenmoor; a new upper playfield built around four toys.
+
+| Element | Function |
+|---|---|
+| **Radar Dish** | Spinning disc in the centre (9 rad/s, 22 in modes): drags any ball crossing it |
+| **Signal Magnet** | Under the transmitter; the rules switch it on to grab and hold the ball |
+| **Upper flipper** | Mid-left, fed by the Generator subway, aimed at the Array and the magnet |
+| **Generator scoop** | Subway to the upper flipper; starts Overload multiball at full power |
+| Antenna ramp | Climbs past the upper flipper, crosses the top, returns to the right inlane |
+| FUSE bank (3) | Each clear raises Generator power (3 = Overload ready) |
+| Array stand-ups (4) | Light all four to decode a keypad digit |
+| Control Room saucer | Starts Relay Pylon missions and the final boss |
+| Left / right orbits | Loop both to light a pylon; jackpot shot in Overload |
+| A-M-P top lanes, 2 capacitor bumpers, right-outlane kickback | |
+
+**Rules ("Cut the Signal"):**
+- **Keypad code:** 4 Array lights = 1 digit (250k); 4 digits = the code.
+- **Relay Pylons** (lit by looping both orbits, started at the Control Room): *North: Hold the Line* (dish at full
+  speed; Antenna ramp ×3, 30 s), *East: Static Storm* (capacitors 5×; 25 hits, 30 s), *West: Magnet Lock* (the magnet
+  grabs the ball every 6 s; Array ×4, 40 s). Extra ball after the second pylon.
+- **Overload multiball:** FUSE bank ×3 → Generator scoop → 2 balls; jackpots at the Antenna ramp and right orbit;
+  2 jackpots light the super jackpot on the Array (extra ball the first time).
+- **Final boss, the Mother Transmitter:** 3 pylons + the code → Control Room. 2-ball fight, 200 health on the DMD,
+  the dish at full speed, and a **signal pulse** every 20 s that switches the magnet on to grab a ball. Defeating her:
+  "SIGNAL CUT FOREVER" (50M), saved on the device.
 
 ## Controls
 

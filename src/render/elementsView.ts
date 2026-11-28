@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PHYSICS } from '../config/physics.ts';
 import type { TableDef } from '../config/table.ts';
 import type { PinEvent, World } from '../physics/world.ts';
-import type { DropTarget, RampTrack } from '../physics/elements.ts';
+import type { Disc, DropTarget, Magnet, RampTrack } from '../physics/elements.ts';
 
 interface Flash {
   mat: THREE.MeshStandardMaterial;
@@ -25,6 +25,8 @@ export class ElementsView {
   private readonly targets = new Map<DropTarget, THREE.Mesh>();
   private readonly spinners: { mesh: THREE.Object3D; id: string }[] = [];
   private readonly kickers: { mesh: THREE.Mesh; id: string }[] = [];
+  private readonly discMeshes: { mesh: THREE.Mesh; disc: Disc }[] = [];
+  private readonly magnetMats: { mat: THREE.MeshStandardMaterial; magnet: Magnet }[] = [];
 
   constructor(field: THREE.Group, table: TableDef, world: World, env: THREE.Texture) {
     this.buildRamps(field, world.ramps, env);
@@ -34,6 +36,8 @@ export class ElementsView {
     this.buildHoles(field, table, env);
     this.buildKickbacks(field, table, env);
     this.buildCaptiveTarget(field, table);
+    this.buildDiscs(field, world);
+    this.buildMagnets(field, world);
   }
 
   /** Register an emissive material that flashes when `key` fires. */
@@ -46,6 +50,9 @@ export class ElementsView {
       case 'bumper':
       case 'sling':
       case 'rollover':
+        this.flash(e.id);
+        break;
+      case 'standup':
         this.flash(e.id);
         break;
       case 'captive':
@@ -76,6 +83,10 @@ export class ElementsView {
     for (const [t, mesh] of this.targets) {
       const goal = t.down ? -TARGET_HEIGHT - 0.02 : TARGET_HEIGHT / 2;
       mesh.position.z += (goal - mesh.position.z) * Math.min(1, dt * (t.down ? 30 : 18));
+    }
+    for (const d of this.discMeshes) d.mesh.rotation.z = d.disc.angle;
+    for (const m of this.magnetMats) {
+      m.mat.emissiveIntensity += ((m.magnet.active ? 2.2 + Math.sin(performance.now() / 60) * 0.6 : 0.15) - m.mat.emissiveIntensity) * Math.min(1, dt * 10);
     }
     for (const s of this.spinners) {
       const sp = world.spinners.find((x) => x.id === s.id);
@@ -249,6 +260,28 @@ export class ElementsView {
     }
   }
 
+  /** Radar Dish: a spinning disc with a radar-scope face. */
+  private buildDiscs(field: THREE.Group, world: World): void {
+    for (const disc of world.discs) {
+      const mat = new THREE.MeshStandardMaterial({ map: radarTexture(), emissive: 0x30ff90, emissiveMap: radarTexture(), emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.3 });
+      const mesh = new THREE.Mesh(new THREE.CircleGeometry(disc.def.r, 48), mat);
+      mesh.position.set(disc.def.x, disc.def.y, 0.004);
+      field.add(mesh);
+      this.discMeshes.push({ mesh, disc });
+    }
+  }
+
+  /** Signal Magnet: a coil cap that glows while it is energised. */
+  private buildMagnets(field: THREE.Group, world: World): void {
+    for (const magnet of world.magnets) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0x241038, emissive: 0xb050ff, emissiveIntensity: 0.15, roughness: 0.4, transparent: true, opacity: 0.85 });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(magnet.def.r * 0.55, magnet.def.r, 40), mat);
+      ring.position.set(magnet.def.x, magnet.def.y, 0.004);
+      field.add(ring);
+      this.magnetMats.push({ mat, magnet });
+    }
+  }
+
   private buildCaptiveTarget(field: THREE.Group, table: TableDef): void {
     for (const c of table.captives) {
       const mat = new THREE.MeshStandardMaterial({ color: 0x103030, emissive: 0x30ffe0, emissiveIntensity: 0.5, roughness: 0.4 });
@@ -292,6 +325,41 @@ function targetAtlas(kind: 'zombie' | 'relay'): THREE.CanvasTexture {
     g.closePath();
     g.fill();
   }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Radar-scope disc face: range rings, cross-hairs and a sweep wedge (the disc's rotation sweeps it). */
+function radarTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#04140c';
+  g.fillRect(0, 0, 256, 256);
+  g.save();
+  g.translate(128, 128);
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = `rgba(80,255,150,${(0.5 * (40 - i)) / 40})`;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.arc(0, 0, 126, (-i * Math.PI) / 80, (-(i + 1) * Math.PI) / 80, true);
+    g.fill();
+  }
+  g.restore();
+  g.strokeStyle = 'rgba(120,255,170,0.75)';
+  g.lineWidth = 2;
+  for (const r of [40, 80, 120]) {
+    g.beginPath();
+    g.arc(128, 128, r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.beginPath();
+  g.moveTo(8, 128);
+  g.lineTo(248, 128);
+  g.moveTo(128, 8);
+  g.lineTo(128, 248);
+  g.stroke();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
